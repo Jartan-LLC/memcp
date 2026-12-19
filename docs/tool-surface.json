@@ -7,12 +7,10 @@
       "input_schema": {
         "properties": {
           "content": {
-            "title": "Content",
             "type": "string"
           },
           "infer": {
             "default": true,
-            "title": "Infer",
             "type": "boolean"
           },
           "metadata": {
@@ -46,8 +44,7 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Metadata"
+            "default": null
           },
           "scope": {
             "anyOf": [
@@ -59,14 +56,12 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Scope"
+            "default": null
           }
         },
         "required": [
           "content"
         ],
-        "title": "add_memoryArguments",
         "type": "object"
       }
     },
@@ -78,14 +73,12 @@
         "properties": {
           "scope": {
             "additionalProperties": true,
-            "title": "Scope",
             "type": "object"
           }
         },
         "required": [
           "scope"
         ],
-        "title": "delete_all_memoriesArguments",
         "type": "object"
       }
     },
@@ -96,14 +89,12 @@
       "input_schema": {
         "properties": {
           "memory_id": {
-            "title": "Memory Id",
             "type": "string"
           }
         },
         "required": [
           "memory_id"
         ],
-        "title": "delete_memoryArguments",
         "type": "object"
       }
     },
@@ -114,7 +105,6 @@
       },
       "input_schema": {
         "properties": {},
-        "title": "export_memoriesArguments",
         "type": "object"
       }
     },
@@ -126,14 +116,12 @@
       "input_schema": {
         "properties": {
           "memory_id": {
-            "title": "Memory Id",
             "type": "string"
           }
         },
         "required": [
           "memory_id"
         ],
-        "title": "get_memoryArguments",
         "type": "object"
       }
     },
@@ -146,19 +134,16 @@
               "additionalProperties": true,
               "type": "object"
             },
-            "title": "Memories",
             "type": "array"
           },
           "on_conflict": {
             "default": "skip",
-            "title": "On Conflict",
             "type": "string"
           }
         },
         "required": [
           "memories"
         ],
-        "title": "import_memoriesArguments",
         "type": "object"
       }
     },
@@ -178,12 +163,10 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Cursor"
+            "default": null
           },
           "limit": {
             "default": 100,
-            "title": "Limit",
             "type": "integer"
           },
           "scope": {
@@ -196,11 +179,9 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Scope"
+            "default": null
           }
         },
-        "title": "list_memoriesArguments",
         "type": "object"
       }
     },
@@ -213,7 +194,6 @@
         "properties": {
           "limit": {
             "default": 100,
-            "title": "Limit",
             "type": "integer"
           },
           "scope": {
@@ -226,11 +206,9 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Scope"
+            "default": null
           }
         },
-        "title": "memory_entitiesArguments",
         "type": "object"
       }
     },
@@ -242,14 +220,12 @@
       "input_schema": {
         "properties": {
           "memory_id": {
-            "title": "Memory Id",
             "type": "string"
           }
         },
         "required": [
           "memory_id"
         ],
-        "title": "memory_historyArguments",
         "type": "object"
       }
     },
@@ -260,7 +236,6 @@
       },
       "input_schema": {
         "properties": {},
-        "title": "memory_statusArguments",
         "type": "object"
       }
     },
@@ -273,11 +248,9 @@
         "properties": {
           "limit": {
             "default": 10,
-            "title": "Limit",
             "type": "integer"
           },
           "query": {
-            "title": "Query",
             "type": "string"
           },
           "scope": {
@@ -290,19 +263,16 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Scope"
+            "default": null
           },
           "threshold": {
             "default": 0.0,
-            "title": "Threshold",
             "type": "number"
           }
         },
         "required": [
           "query"
         ],
-        "title": "search_memoryArguments",
         "type": "object"
       }
     },
@@ -322,11 +292,9 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Content"
+            "default": null
           },
           "memory_id": {
-            "title": "Memory Id",
             "type": "string"
           },
           "metadata": {
@@ -363,14 +331,12 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Metadata"
+            "default": null
           }
         },
         "required": [
           "memory_id"
         ],
-        "title": "update_memoryArguments",
         "type": "object"
       }
     }
