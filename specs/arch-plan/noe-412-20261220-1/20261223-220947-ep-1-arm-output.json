@@ -1,0 +1,115 @@
+[
+  {
+    "desc": "Implement CogneeBackend required contract, optional list paging, capability declarations and adapter unit tests",
+    "done_when": "CogneeBackend implements all required MemoryBackend methods and declared list with exact partition and scope isolation, truthful add events, mapped errors, and NotImplementedError for undeclared operations; memory_status reports list_ceiling; tests/backends/test_cognee_core.py, test_cognee_optional.py and tests/tools/test_tools.py pass with make check.",
+    "scope": "memcp/backends/cognee/, list_ceiling pass-through in memcp/policy/__init__.py and memcp/tools/insight.py, docs/architecture.md policy line, tests/backends/test_cognee_core.py, tests/backends/test_cognee_optional.py and tests/tools/test_tools.py; excludes config wiring, operator docs, conformance fixtures, live proof and other backends.",
+    "spec_ref": "specs/runs/noe-412-20261220-1.md",
+    "arch_ref": "specs/arch-plan/noe-412-20261220-1/20261223-220947-ep-1-arm.md#Scope 1: Cognee adapter contract, optional capabilities and status declarations",
+    "validation": [
+      "pytest tests/backends/test_cognee_core.py tests/backends/test_cognee_optional.py tests/tools/test_tools.py",
+      "make check"
+    ],
+    "depends_on": [],
+    "rca_required": false,
+    "decomposition": {
+      "owned_files": [
+        "memcp/backends/cognee/__init__.py",
+        "memcp/backends/cognee/adapter.py",
+        "memcp/backends/cognee/client.py",
+        "memcp/policy/__init__.py",
+        "memcp/tools/insight.py",
+        "docs/architecture.md",
+        "tests/backends/test_cognee_core.py",
+        "tests/backends/test_cognee_optional.py",
+        "tests/tools/test_tools.py"
+      ],
+      "owned_modules": [
+        "memcp.backends.cognee",
+        "memcp.policy.list_ceiling",
+        "memcp.tools.insight.list_ceiling"
+      ],
+      "read_only_depends_on": [],
+      "read_only_task_depends_on": [],
+      "interfaces_owned": [
+        "Policy → CogneeBackend (MemoryBackend)",
+        "Policy / tools → memory_status"
+      ],
+      "interfaces_consumed": [
+        "MemoryBackend contract (memcp/backends/base.py)"
+      ],
+      "coverage_notes": "Owns CAP-001 adapter contract and CAP-002 optional list, paging, transfer and capability declarations in one shared adapter definition; owns the read-only list_ceiling status pass-through."
+    }
+  },
+  {
+    "desc": "Wire MEMCP_BACKEND=cognee configuration and startup and document Cognee settings, deployment and limitations",
+    "done_when": "Config requires non-empty COGNEE_API_BASE and COGNEE_API_KEY only for cognee without echoing the key; create_app constructs CogneeBackend, validates granted spaces, serves /health and closes it; docs/reference.md, docs/deployment.md, .env.example and CHANGELOG.md match the settings and limitations; config and health tests pass with make check.",
+    "scope": "memcp/config.py and memcp/http/app.py wiring, tests/test_config.py, tests/http/test_health.py, docs/reference.md, docs/deployment.md, .env.example and CHANGELOG.md; excludes adapter code, optional capabilities, conformance fixtures, live proof, policy, tools, keys and grants.",
+    "spec_ref": "specs/runs/noe-412-20261220-1.md",
+    "arch_ref": "specs/arch-plan/noe-412-20261220-1/20261223-220947-ep-1-arm.md#Scope 2: Cognee configuration, startup wiring and operator documentation",
+    "validation": [
+      "pytest tests/test_config.py tests/http/test_health.py",
+      "make check"
+    ],
+    "depends_on": ["0"],
+    "rca_required": false,
+    "decomposition": {
+      "owned_files": [
+        "memcp/config.py",
+        "memcp/http/app.py",
+        "tests/test_config.py",
+        "tests/http/test_health.py",
+        "docs/reference.md",
+        "docs/deployment.md",
+        ".env.example",
+        "CHANGELOG.md"
+      ],
+      "owned_modules": [
+        "memcp.config",
+        "memcp.http.app"
+      ],
+      "read_only_depends_on": [0],
+      "read_only_task_depends_on": [],
+      "interfaces_owned": [
+        "Config / app → CogneeBackend"
+      ],
+      "interfaces_consumed": [
+        "Policy → CogneeBackend (MemoryBackend)",
+        "Policy / tools → memory_status"
+      ],
+      "coverage_notes": "Owns CAP-003 backend setting, construction, granted-space validation, health/shutdown wiring and operator documentation; reads the Scope 1 adapter contract."
+    }
+  },
+  {
+    "desc": "Register env-gated Cognee conformance fixtures and document the live proof, cleanup and friction record",
+    "done_when": "With Cognee variables unset every Cognee case skips naming both variables and make check exits 0; with both set the fixture constructs CogneeBackend, runs required and declared-optional cases without environment skips, fails on unreachable Cognee, wipes only fixture tenants; runbook and docs/cognee-proof.md record proof and friction without credentials.",
+    "scope": "tests/conformance/conftest.py Cognee registration, gating and teardown, tests/cognee/README.md and docs/cognee-proof.md; excludes conformance assertions, markers, corpus, capability rules, adapter unit tests, CI Cognee service provisioning, containers and credential files.",
+    "spec_ref": "specs/runs/noe-412-20261220-1.md",
+    "arch_ref": "specs/arch-plan/noe-412-20261220-1/20261223-220947-ep-1-arm.md#Scope 3: Cognee conformance fixtures and live-instance proof",
+    "validation": [
+      "make check"
+    ],
+    "depends_on": ["0", "1"],
+    "rca_required": false,
+    "decomposition": {
+      "owned_files": [
+        "tests/conformance/conftest.py",
+        "tests/cognee/README.md",
+        "docs/cognee-proof.md"
+      ],
+      "owned_modules": [
+        "tests.conformance.conftest",
+        "tests.cognee"
+      ],
+      "read_only_depends_on": [0, 1],
+      "read_only_task_depends_on": [],
+      "interfaces_owned": [
+        "Conformance fixtures → CogneeBackend"
+      ],
+      "interfaces_consumed": [
+        "Policy → CogneeBackend (MemoryBackend)",
+        "Config / app → CogneeBackend"
+      ],
+      "coverage_notes": "Owns CAP-004 env-gated conformance registration/teardown plus the live proof runbook and protocol-friction record; no assertion or capability rule changes."
+    }
+  }
+]
