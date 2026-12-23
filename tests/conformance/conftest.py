@@ -1,7 +1,8 @@
 """Fixtures that run the conformance suite against every backend this repository has.
 
 in_memory and sqlite always run; mem0 runs when MEM0_API_BASE and MEM0_API_KEY point at
-a server (tests/mem0 stands one up).
+a server (tests/mem0 stands one up); cognee runs when COGNEE_API_BASE and COGNEE_API_KEY
+point at a Cognee service (tests/cognee/README.md documents the live proof run).
 """
 
 from __future__ import annotations
@@ -16,11 +17,12 @@ from pathlib import Path
 import pytest
 
 from memcp.backends.base import MemoryBackend
+from memcp.backends.cognee import CogneeBackend
 from memcp.backends.in_memory import InMemoryBackend
 from memcp.backends.mem0 import Mem0Backend
 from memcp.backends.sqlite import SqliteBackend
 
-BACKENDS = ("in_memory", "sqlite", "mem0")
+BACKENDS = ("in_memory", "sqlite", "mem0", "cognee")
 PAIRS = [(source, target) for source in BACKENDS for target in BACKENDS]
 
 
@@ -29,6 +31,10 @@ def _skip_unavailable(*names: str) -> None:
         os.environ.get("MEM0_API_BASE") and os.environ.get("MEM0_API_KEY")
     ):
         pytest.skip("mem0: MEM0_API_BASE and MEM0_API_KEY are not set")
+    if "cognee" in names and not (
+        os.environ.get("COGNEE_API_BASE") and os.environ.get("COGNEE_API_KEY")
+    ):
+        pytest.skip("cognee: COGNEE_API_BASE and COGNEE_API_KEY are not set")
 
 
 def _open(name: str, directory: Path) -> MemoryBackend:
@@ -38,6 +44,8 @@ def _open(name: str, directory: Path) -> MemoryBackend:
         return SqliteBackend(directory / "memcp.sqlite3")
     if name == "mem0":
         return Mem0Backend(os.environ["MEM0_API_BASE"], os.environ["MEM0_API_KEY"])
+    if name == "cognee":
+        return CogneeBackend(os.environ["COGNEE_API_BASE"], os.environ["COGNEE_API_KEY"])
     raise ValueError(f"no conformance factory for backend {name!r}")
 
 
