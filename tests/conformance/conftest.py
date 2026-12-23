@@ -97,8 +97,10 @@ async def backend(
     try:
         yield instance
     finally:
-        await _wipe(instance, tenant, other_tenant)
-        await instance.close()
+        with contextlib.suppress(Exception):
+            await _wipe(instance, tenant, other_tenant)
+        with contextlib.suppress(Exception):
+            await instance.close()
 
 
 @pytest.fixture(params=PAIRS, ids=[f"{s}-to-{t}" for s, t in PAIRS])
@@ -119,8 +121,12 @@ async def pair(
         try:
             yield source, target
         finally:
-            await _wipe(target, other_tenant)
-            await target.close()
+            with contextlib.suppress(Exception):
+                await _wipe(target, other_tenant)
+            with contextlib.suppress(Exception):
+                await target.close()
     finally:
-        await _wipe(source, tenant)
-        await source.close()
+        with contextlib.suppress(Exception):
+            await _wipe(source, tenant)
+        with contextlib.suppress(Exception):
+            await source.close()
