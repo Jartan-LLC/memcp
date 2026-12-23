@@ -9,15 +9,18 @@ mid-task rather than read through. For getting a deployment running, see
 - Docker, for `docker-compose.yml`
 - Python 3.12+, to run the server directly
 - For `MEMCP_BACKEND=mem0`: a running [mem0](https://github.com/mem0ai/mem0) instance
+- For `MEMCP_BACKEND=cognee`: a running Cognee REST service with authentication enabled
 
 ## Environment variables
 
 | Variable | Required | Description |
 |---|---|---|
-| `MEMCP_BACKEND` | Yes | Backend: `mem0`, `sqlite` or `in_memory`. memcp refuses to start without it |
+| `MEMCP_BACKEND` | Yes | Backend: `mem0`, `sqlite`, `in_memory` or `cognee`. memcp refuses to start without it |
 | `MEMCP_SQLITE_PATH` | No | Database file for the sqlite backend (default: `memcp.sqlite3`) |
 | `MEM0_API_BASE` | mem0 | Base URL of your mem0 REST API |
 | `MEM0_API_KEY` | mem0 | API key for the mem0 server |
+| `COGNEE_API_BASE` | cognee | Base URL of your Cognee REST API |
+| `COGNEE_API_KEY` | cognee | API key for the Cognee server, sent as `X-Api-Key` |
 | `MEMCP_KEYS_FILE` | No | Path to the [keys file](#keys-file). Unset means one key, `local`, with `writer` on the space `default_user`, which is refused on any non-loopback bind. `docker-compose.yml` sets it to `/etc/memcp/keys.toml` |
 | `MEMCP_AUTH_TOKENS`, `MEMCP_AUTH_SEATS` | — | Replaced by the keys file. memcp refuses to start while either is set |
 | `MEMCP_HOST` | No | Bind address (default: `0.0.0.0`) |
@@ -128,8 +131,8 @@ without `metadata` leaves the stored metadata as it is, and `metadata: {}` clear
 
 | Tool | Description |
 |---|---|
-| `add_memory` | Store a fact/preference/decision. On `mem0`, extracts facts by default (may store nothing) and `infer=false` stores verbatim. On `sqlite` and `in_memory` there is no model, so content is always stored verbatim and `infer` has no effect — the tool's own description says which, per deployment. Each result's `event` is `add`, `update` or `delete`. Bulk: use `import_memories` |
-| `search_memory` | Ranked search — semantic on `mem0`, keyword on `sqlite` and `in_memory`. `threshold` filters by minimum score (0-1). For browsing: `list_memories` |
+| `add_memory` | Store a fact/preference/decision. On `mem0`, extracts facts by default (may store nothing) and `infer=false` stores verbatim. On `sqlite`, `in_memory` and `cognee` there is no fact extraction, so content is always stored verbatim and `infer` has no effect — the tool's own description says which, per deployment. Each result's `event` is `add`, `update` or `delete`. Bulk: use `import_memories` |
+| `search_memory` | Ranked search — semantic on `mem0` and `cognee`, keyword on `sqlite` and `in_memory`. `threshold` filters by minimum score (0-1). For browsing: `list_memories` |
 | `get_memory` | Fetch one memory by ID. Returns full content, scope, and metadata |
 | `delete_memory` | Delete one memory by ID. Confirm with user first |
 | `delete_all_memories` | Bulk-delete by scope (e.g. agent_id, run_id), not content. Requires at least one scope key, each with a concrete value (not empty, `*` or null). Confirm first |
@@ -204,6 +207,15 @@ schema, and a `migrate()` call with a blank operator.
 | `source_space` | For `migrate`, the source space; otherwise `null` |
 
 ## Known limitations
+
+**cognee backend:**
+
+- Requires a running Cognee REST service with authentication enabled; memcp does not
+  provision or start Cognee. The adapter is verified against self-hosted Cognee 1.6.6
+- Retrieval is semantic. `add_memory` stores content verbatim: `infer` is accepted and
+  ignored, and `memory_status` reports `extracts_facts: false`
+- Optional tools follow the adapter's declarations: `memory_status` reports them, and
+  tools behind operations Cognee does not declare are not registered
 
 **mem0 backend — upstream constraints:**
 

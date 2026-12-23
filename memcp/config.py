@@ -31,11 +31,15 @@ class Config(BaseSettings):
     # API keys included.
     model_config = {"env_prefix": "", "populate_by_name": True, "hide_input_in_errors": True}
 
-    memcp_backend: Literal["mem0", "in_memory", "sqlite"] = Field(alias="MEMCP_BACKEND")
+    memcp_backend: Literal["mem0", "in_memory", "sqlite", "cognee"] = Field(alias="MEMCP_BACKEND")
 
     # mem0 backend config (required when MEMCP_BACKEND=mem0)
     mem0_api_base: str | None = None
     mem0_api_key: str | None = None
+
+    # Cognee backend config (required when MEMCP_BACKEND=cognee)
+    cognee_api_base: str | None = None
+    cognee_api_key: str | None = None
 
     # sqlite backend config
     memcp_sqlite_path: str = Field(default="memcp.sqlite3", alias="MEMCP_SQLITE_PATH")
@@ -92,6 +96,11 @@ class Config(BaseSettings):
                 raise ValueError("MEM0_API_BASE is required when MEMCP_BACKEND=mem0")
             if not self.mem0_api_key:
                 raise ValueError("MEM0_API_KEY is required when MEMCP_BACKEND=mem0")
+        if self.memcp_backend == "cognee":
+            if not self.cognee_api_base:
+                raise ValueError("COGNEE_API_BASE is required when MEMCP_BACKEND=cognee")
+            if not self.cognee_api_key:
+                raise ValueError("COGNEE_API_KEY is required when MEMCP_BACKEND=cognee")
         return self
 
     @model_validator(mode="after")

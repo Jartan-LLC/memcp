@@ -9,6 +9,7 @@ memcp.
 | `MEMCP_BACKEND` | What you get | What it needs |
 |---|---|---|
 | `mem0` | Search by meaning and fact extraction | A [mem0](https://github.com/mem0ai/mem0) server and an LLM endpoint for it |
+| `cognee` | Search by meaning over a Cognee service | A running Cognee server with authentication enabled, its base URL and an API key |
 | `sqlite` | Durable memory with keyword search, nothing else to run | Nothing |
 | `in_memory` | Memory that's lost on restart, for tests and demos | Nothing |
 
@@ -120,6 +121,23 @@ it up needs `git`, `make` and `python3`.
 
 `.env` already sets `MEMCP_BACKEND=sqlite`. The database lives in a Docker volume and
 survives a restart.
+
+### Use cognee
+
+memcp uses an existing Cognee REST API; it does not provision or start Cognee. Run a
+Cognee server with authentication enabled (the adapter is verified against self-hosted
+Cognee 1.6.6) and create an API key for memcp.
+
+In memcp's `.env`, set:
+
+```text
+MEMCP_BACKEND=cognee
+COGNEE_API_BASE=https://your-cognee-instance.example.com
+COGNEE_API_KEY=<your-cognee-api-key>
+```
+
+Keep the key in `.env` at mode 600 and out of version control. See
+[reference.md](reference.md#known-limitations) for the Cognee backend's limitations.
 
 ### Start memcp and connect a client
 
@@ -297,7 +315,8 @@ comma-separated.
 - Give each client its own key, with `reader` where it only reads.
 - `keys.toml` holds only token hashes; version-control it only while every token it
   hashes is random (`openssl rand -hex 32`).
-- `.env` holds the mem0 API key: keep it at mode 600 and out of version control.
+- `.env` holds backend API keys (mem0 and Cognee): keep it at mode 600 and out of
+  version control.
 - Only the `127.0.0.1` and `localhost` Host names are admitted unless
   `MEMCP_ALLOWED_HOSTS` is set; a value replaces them.
 - With mem0, only memcp should reach mem0's API, dashboard and Postgres. A host firewall
@@ -305,6 +324,7 @@ comma-separated.
   loopback.
 - With mem0, its admin account exists (`make bootstrap`), so nobody else can sign up as
   mem0's admin.
+- With cognee, only memcp should reach Cognee's API.
 
 ## Run memcp without Docker
 
