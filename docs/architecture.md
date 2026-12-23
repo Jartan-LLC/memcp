@@ -295,7 +295,7 @@ prefix and the wildcard and empty-value check in `types.py`; nothing else keeps 
   export and import need `list`, and import with `on_conflict=overwrite` also needs
   `update`.
   `memory_status` reports the tools the backend's capabilities register, including
-  `get_memory`, its retrieval kind and whether it extracts facts.
+  `get_memory`, its retrieval kind, whether it extracts facts and its declared list ceiling.
 
 ## Backend-specific tools (planned)
 

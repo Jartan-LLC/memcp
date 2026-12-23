@@ -147,6 +147,7 @@ async def test_memory_status_reports_extraction_and_retrieval(mcp_with_tools):
     status = await mcp.call("memory_status")
     assert status["extracts_facts"] is False
     assert status["retrieval"] == "keyword"
+    assert status["list_ceiling"] is None
 
 
 async def test_memory_status_names_a_registered_tool_for_every_capability(mcp_with_graph):

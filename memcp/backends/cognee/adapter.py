@@ -22,6 +22,7 @@ from memcp.backends.cognee.client import CogneeClient
 from memcp.types import (
     AddResult,
     HealthStatus,
+    ListResult,
     Memory,
     MemoryAPIError,
     System,
@@ -151,6 +152,15 @@ def _memory_from_dto(dto: dict[str, Any], content: str, *, score: float | None =
     )
 
 
+def _parse_cursor(cursor: str | None) -> int:
+    if not cursor:
+        return 0
+    try:
+        return int(cursor)
+    except ValueError:
+        raise ValueError(f"Invalid cursor: {cursor}") from None
+
+
 def _relevance_score(distance: Any) -> float:
     """Cognee CHUNKS reports cosine distance; memcp's contract wants a 0..1 similarity."""
     try:
@@ -199,6 +209,9 @@ class CogneeBackend(MemoryBackend):
     # not rewrite or remove the stored memory rows.
     extracts_facts = False
     retrieval = "semantic"
+    # List stops at this many reachable memories and marks every page incomplete
+    # once a space reaches it, since memory beyond the bound may exist.
+    list_ceiling: int | None = _MAX_DATA_OFFSET
 
     def __init__(self, base_url: str, api_key: str, *, timeout: float = _DEFAULT_TIMEOUT):
         self._client = CogneeClient(base_url, api_key, timeout=timeout)
@@ -357,6 +370,61 @@ class CogneeBackend(MemoryBackend):
         except MemoryAPIError as e:
             if e.status != 404:
                 raise
+
+    async def _list_items(
+        self, partition: str, scope: dict[str, Any] | None
+    ) -> tuple[list[tuple[str, dict[str, Any]]], bool]:
+        """Reachable (partition, scope)-matching items up to the declared list ceiling."""
+        ceiling = self.list_ceiling
+        items: list[tuple[str, dict[str, Any]]] = []
+        incomplete = False
+        for dataset in await self._partition_datasets(partition):
+            if ceiling is not None and len(items) >= ceiling:
+                incomplete = True
+                break
+            dataset_id = str(dataset["id"])
+            sample = await self._data_page(dataset_id, limit=1, offset=0)
+            if not sample:
+                continue
+            _, sample_scope, _, _ = _split_external_metadata(sample[0].get("externalMetadata"))
+            if scope and not _scope_matches(sample_scope, scope):
+                continue
+            offset = 0
+            while offset <= _MAX_DATA_OFFSET:
+                remaining = None if ceiling is None else ceiling - len(items)
+                if remaining is not None and remaining <= 0:
+                    incomplete = True
+                    break
+                fetch_limit = (
+                    _DATA_PAGE_SIZE if remaining is None else min(_DATA_PAGE_SIZE, remaining)
+                )
+                page = await self._data_page(dataset_id, limit=fetch_limit, offset=offset)
+                if not page:
+                    break
+                for dto in page:
+                    stored_partition, stored_scope, _, _ = _split_external_metadata(
+                        dto.get("externalMetadata")
+                    )
+                    if stored_partition != partition:
+                        continue
+                    if scope and not _scope_matches(stored_scope, scope):
+                        continue
+                    items.append((dataset_id, dto))
+                    if ceiling is not None and len(items) >= ceiling:
+                        incomplete = True
+                        break
+                if incomplete:
+                    break
+                if len(page) < fetch_limit:
+                    break
+                offset += len(page)
+            else:
+                incomplete = True
+            if incomplete:
+                break
+        if ceiling is not None and len(items) >= ceiling:
+            incomplete = True
+        return items, incomplete
 
     # --- required ---
 
@@ -588,7 +656,7 @@ class CogneeBackend(MemoryBackend):
             return HealthStatus(status="unhealthy", backend="cognee", latency_ms=round(latency, 1))
 
     def capabilities(self) -> set[str]:
-        return set()
+        return {"list"}
 
     def scope_keys(self) -> list[str]:
         return list(SCOPE_KEYS)
@@ -613,6 +681,26 @@ class CogneeBackend(MemoryBackend):
                 return None
             raise
         return _memory_from_dto(dto, content)
+
+    async def list_memories(
+        self,
+        partition: str,
+        *,
+        scope: dict[str, Any] | None = None,
+        limit: int = 100,
+        cursor: str | None = None,
+    ) -> ListResult:
+        refuse_partition(self, partition)
+        _check_scope(scope)
+        start = _parse_cursor(cursor)
+        items, incomplete = await self._list_items(partition, scope)
+        page_items = items[start : start + limit]
+        next_cursor = str(start + limit) if start + limit < len(items) else None
+        memories: list[Memory] = []
+        for dataset_id, dto in page_items:
+            content = await self._raw_content(dataset_id, str(dto.get("id", "")))
+            memories.append(_memory_from_dto(dto, content))
+        return ListResult(memories=memories, next_cursor=next_cursor, incomplete=incomplete)
 
     # --- lifecycle ---
 

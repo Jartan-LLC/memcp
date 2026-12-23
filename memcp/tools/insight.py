@@ -39,6 +39,7 @@ def register(mcp: Any, policy: Policy, config: Config) -> None:
             # caller can find out.
             "extracts_facts": policy.extracts_facts,
             "retrieval": policy.retrieval,
+            "list_ceiling": policy.list_ceiling,
         }
 
     if "history" in caps:

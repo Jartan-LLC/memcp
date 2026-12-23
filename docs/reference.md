@@ -136,7 +136,7 @@ without `metadata` leaves the stored metadata as it is, and `metadata: {}` clear
 | `get_memory` | Fetch one memory by ID. Returns full content, scope, and metadata |
 | `delete_memory` | Delete one memory by ID. Confirm with user first |
 | `delete_all_memories` | Bulk-delete by scope (e.g. agent_id, run_id), not content. Requires at least one scope key, each with a concrete value (not empty, `*` or null). Confirm first |
-| `memory_status` | Returns server version, backend type, capabilities, valid scope keys, whether the backend extracts facts, and whether retrieval is semantic or keyword. No memory content |
+| `memory_status` | Returns server version, backend type, capabilities, valid scope keys, whether the backend extracts facts, whether retrieval is semantic or keyword, and the backend's list ceiling (`null` when it has none). No memory content |
 
 ### Optional — registered only when the backend declares the operation behind them
 

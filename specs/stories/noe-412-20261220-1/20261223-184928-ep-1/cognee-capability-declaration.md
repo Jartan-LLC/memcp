@@ -82,7 +82,7 @@ A Cognee-backed server truthfully declares its optional capabilities, semantic r
 
 ## Context
 
-This document owns capability and status declarations, the `update`/`history`/`entities` declaration decision, and undeclared-operation refusals. List paging and transfer behavior are in `cognee-list-paging-transfer.md`; CAP-004 owns live conformance.
+This document owns capability and status declarations, the `update`/`history`/`entities` declaration decision, and undeclared-operation refusals. List paging and transfer behavior are in `cognee-list-paging-transfer.md`; CAP-004 owns live conformance. Exposing the declared list ceiling through `memory_status` needs a read-only pass-through in `memcp/policy/` and `memcp/tools/insight.py`; it adds no tool, changes no input schema and changes no capability-gated registration rule.
 
 ## Personas
 
@@ -180,7 +180,7 @@ Priority: P1
 ### Acceptance Criteria
 
 - AC-008-1: Given Cognee's declared capabilities omit `update`, `history` and `entities`, when `update`, `history` or `entities` is called directly on the adapter, then it raises `NotImplementedError` and no Cognee HTTP request is made.
-- AC-008-1b: Given every optional capability in `ALL_CAPABILITIES` is absent from `capabilities()`, when its corresponding backend method is called, then each raises `NotImplementedError`, so the check covers every undeclared optional operation rather than a hard-coded subset.
+- AC-008-1b: Given an optional capability in `ALL_CAPABILITIES` that is absent from `capabilities()`, when its corresponding backend method is called, then it raises `NotImplementedError`, so the check dynamically covers every undeclared optional operation rather than a hard-coded subset.
 - AC-008-2: Given the adapter declares `list`, when `list_memories` is called, then it does not raise `NotImplementedError` and serves pages as ST-005 requires.
 
 ### Depends on
