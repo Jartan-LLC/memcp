@@ -1,0 +1,27 @@
+[
+  {
+    "desc": "Close the Cognee Packages record in docs/architecture.md and commit its acceptance manifest",
+    "done_when": "docs/architecture.md Packages table names cognee among backend store kinds and its tree lists cognee/ (client.py, adapter.py), with Capabilities and Policy beyond spaces lines unchanged; acceptance manifest committed; pytest tests/backends/test_cognee_core.py tests/backends/test_cognee_optional.py tests/tools/test_tools.py and make check pass with COGNEE env unset.",
+    "scope": "Owns docs/architecture.md Packages table/tree record for cognee/ (client.py, adapter.py) and the acceptance manifest specs/plans/noe-412-20261220-1/acceptance-ep-1-arm-ar-0-cp-0.json; preserves delivered Cognee adapter, list_ceiling pass-through and tests unchanged. Excludes config, operator docs, conformance, live proof, other backends, policy or tool changes.",
+    "spec_ref": "specs/runs/noe-412-20261220-1.md#General Specification",
+    "plan_ref": "specs/plans/noe-412-20261220-1/20261224-003248-ep-1-arm-ar-0-cp-0.md#Task 1: Close the Cognee Packages record",
+    "validation": [
+      "pytest tests/backends/test_cognee_core.py tests/backends/test_cognee_optional.py tests/tools/test_tools.py",
+      "make check"
+    ],
+    "depends_on": [],
+    "rca_required": false,
+    "decomposition": {
+      "owned_files": [
+        "docs/architecture.md",
+        "specs/plans/noe-412-20261220-1/acceptance-ep-1-arm-ar-0-cp-0.json"
+      ],
+      "owned_modules": [],
+      "read_only_depends_on": [],
+      "read_only_task_depends_on": [],
+      "interfaces_owned": [],
+      "interfaces_consumed": [],
+      "coverage_notes": "Closes the Scope 1 docs/architecture.md Packages table/tree record and commits the acceptance manifest; existing adapter, list_ceiling pass-through and tests are preserved and verified."
+    }
+  }
+]
