@@ -133,6 +133,10 @@ class Policy:
     def retrieval(self) -> Retrieval:
         return self._backend.retrieval
 
+    @property
+    def list_ceiling(self) -> int | None:
+        return self._backend.list_ceiling
+
     def capabilities(self) -> set[str]:
         """The optional operations the backend declares."""
         return set(self._capabilities)

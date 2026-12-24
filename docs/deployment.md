@@ -9,6 +9,7 @@ memcp.
 | `MEMCP_BACKEND` | What you get | What it needs |
 |---|---|---|
 | `mem0` | Search by meaning and fact extraction | A [mem0](https://github.com/mem0ai/mem0) server and an LLM endpoint for it |
+| `cognee` | Search by meaning over a Cognee service | A running [Cognee](https://github.com/topoteretes/cognee) server with authentication enabled, its base URL and an API key |
 | `sqlite` | Durable memory with keyword search, nothing else to run | Nothing |
 | `in_memory` | Memory that's lost on restart, for tests and demos | Nothing |
 
@@ -120,6 +121,56 @@ it up needs `git`, `make` and `python3`.
 
 `.env` already sets `MEMCP_BACKEND=sqlite`. The database lives in a Docker volume and
 survives a restart.
+
+### Use cognee
+
+memcp uses an existing Cognee REST API; it does not provision or start Cognee. The
+adapter is verified against self-hosted Cognee 1.6.6.
+
+1. Run a Cognee server with authentication enabled. The quickest start is Cognee's
+   [prebuilt image](https://hub.docker.com/r/cognee/cognee), as in its
+   [minimal Docker Compose guide](https://github.com/topoteretes/cognee/blob/main/docs/minimal-docker-compose.md).
+   Authentication is on by default, so do not set `ENABLE_BACKEND_ACCESS_CONTROL=false`.
+   A minimal compose file, with a volume so memories survive a restart:
+
+   ```yaml
+   services:
+     cognee:
+       image: cognee/cognee:main
+       ports:
+         - "127.0.0.1:8000:8000"
+       environment:
+         LLM_API_KEY: ${LLM_API_KEY:?set LLM_API_KEY to your OpenAI API key}
+         DEFAULT_USER_PASSWORD: ${DEFAULT_USER_PASSWORD:?set DEFAULT_USER_PASSWORD to log in}
+       volumes:
+         - cognee_storage:/cognee-storage
+   volumes:
+     cognee_storage:
+   ```
+
+   This snippet uses Cognee's default OpenAI LLM and embeddings. For another
+   provider, add its `LLM_PROVIDER`, `LLM_MODEL` and `LLM_ENDPOINT`, and its
+   `EMBEDDING_*` settings, as in Cognee's
+   [`.env.template`](https://github.com/topoteretes/cognee/blob/main/.env.template).
+
+2. Create an API key for memcp: sign in to Cognee and create one with
+   `POST /api/v1/auth/api-keys`, as in Cognee's
+   [permissions guide](https://docs.cognee.ai/setup-configuration/permissions). The
+   `default_user@example.com` account has no password until `DEFAULT_USER_PASSWORD` is
+   set, so set it to log in.
+3. If Cognee runs in its own Compose project, add to memcp's
+   `docker-compose.override.yml` to join its network, as in
+   [Use mem0](#use-mem0) with Cognee's project and network names.
+4. In memcp's `.env`, set:
+
+   ```text
+   MEMCP_BACKEND=cognee
+   COGNEE_API_BASE=http://cognee:8000
+   COGNEE_API_KEY=<the API key from step 2>
+   ```
+
+Keep the key in `.env` at mode 600 and out of version control. See
+[reference.md](reference.md#known-limitations) for the Cognee backend's limitations.
 
 ### Start memcp and connect a client
 
@@ -297,7 +348,8 @@ comma-separated.
 - Give each client its own key, with `reader` where it only reads.
 - `keys.toml` holds only token hashes; version-control it only while every token it
   hashes is random (`openssl rand -hex 32`).
-- `.env` holds the mem0 API key: keep it at mode 600 and out of version control.
+- `.env` holds backend API keys (mem0 and Cognee): keep it at mode 600 and out of
+  version control.
 - Only the `127.0.0.1` and `localhost` Host names are admitted unless
   `MEMCP_ALLOWED_HOSTS` is set; a value replaces them.
 - With mem0, only memcp should reach mem0's API, dashboard and Postgres. A host firewall
@@ -305,6 +357,7 @@ comma-separated.
   loopback.
 - With mem0, its admin account exists (`make bootstrap`), so nobody else can sign up as
   mem0's admin.
+- With cognee, only memcp should reach Cognee's API.
 
 ## Run memcp without Docker
 

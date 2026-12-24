@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The `cognee` backend.** Set `MEMCP_BACKEND=cognee` with `COGNEE_API_BASE` and
+  `COGNEE_API_KEY` to store memories in a running Cognee REST service. memcp refuses to
+  start without either setting, and does not provision the service. Search is by meaning.
+  `add_memory` stores content verbatim (`infer` is ignored, `extracts_facts: false`),
+  and `memory_entities` reports the memories' `agent_id` and `run_id` values.
+
 ## [0.2.0] - 2026-10-17
 
 Upgrading a 0.1.x Compose deployment changes how clients authenticate and where they connect: follow "Upgrade from 0.1.x" in `docs/deployment.md`. Without Docker, write a keys file ("Manage keys" there), set `MEMCP_KEYS_FILE` to its path, and unset `MEMCP_AUTH_TOKENS`.

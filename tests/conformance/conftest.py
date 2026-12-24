@@ -1,7 +1,8 @@
 """Fixtures that run the conformance suite against every backend this repository has.
 
 in_memory and sqlite always run; mem0 runs when MEM0_API_BASE and MEM0_API_KEY point at
-a server (tests/mem0 stands one up).
+a server (tests/mem0 stands one up); cognee runs when COGNEE_API_BASE and COGNEE_API_KEY
+point at a Cognee service (tests/cognee/README.md documents the live proof run).
 """
 
 from __future__ import annotations
@@ -16,19 +17,30 @@ from pathlib import Path
 import pytest
 
 from memcp.backends.base import MemoryBackend
+from memcp.backends.cognee import CogneeBackend
 from memcp.backends.in_memory import InMemoryBackend
 from memcp.backends.mem0 import Mem0Backend
 from memcp.backends.sqlite import SqliteBackend
 
-BACKENDS = ("in_memory", "sqlite", "mem0")
+BACKENDS = ("in_memory", "sqlite", "mem0", "cognee")
 PAIRS = [(source, target) for source in BACKENDS for target in BACKENDS]
 
 
+_REQUIRED_ENV = {
+    "mem0": ("MEM0_API_BASE", "MEM0_API_KEY"),
+    "cognee": ("COGNEE_API_BASE", "COGNEE_API_KEY"),
+}
+
+
 def _skip_unavailable(*names: str) -> None:
-    if "mem0" in names and not (
-        os.environ.get("MEM0_API_BASE") and os.environ.get("MEM0_API_KEY")
-    ):
-        pytest.skip("mem0: MEM0_API_BASE and MEM0_API_KEY are not set")
+    missing = [
+        f"{name}: {variables[0]} and {variables[1]} are not set"
+        for name in dict.fromkeys(names)
+        if (variables := _REQUIRED_ENV.get(name)) is not None
+        and not all(os.environ.get(variable) for variable in variables)
+    ]
+    if missing:
+        pytest.skip("; ".join(missing))
 
 
 def _open(name: str, directory: Path) -> MemoryBackend:
@@ -38,6 +50,8 @@ def _open(name: str, directory: Path) -> MemoryBackend:
         return SqliteBackend(directory / "memcp.sqlite3")
     if name == "mem0":
         return Mem0Backend(os.environ["MEM0_API_BASE"], os.environ["MEM0_API_KEY"])
+    if name == "cognee":
+        return CogneeBackend(os.environ["COGNEE_API_BASE"], os.environ["COGNEE_API_KEY"])
     raise ValueError(f"no conformance factory for backend {name!r}")
 
 
@@ -89,8 +103,10 @@ async def backend(
     try:
         yield instance
     finally:
-        await _wipe(instance, tenant, other_tenant)
-        await instance.close()
+        with contextlib.suppress(Exception):
+            await _wipe(instance, tenant, other_tenant)
+        with contextlib.suppress(Exception):
+            await instance.close()
 
 
 @pytest.fixture(params=PAIRS, ids=[f"{s}-to-{t}" for s, t in PAIRS])
@@ -111,8 +127,12 @@ async def pair(
         try:
             yield source, target
         finally:
-            await _wipe(target, other_tenant)
-            await target.close()
+            with contextlib.suppress(Exception):
+                await _wipe(target, other_tenant)
+            with contextlib.suppress(Exception):
+                await target.close()
     finally:
-        await _wipe(source, tenant)
-        await source.close()
+        with contextlib.suppress(Exception):
+            await _wipe(source, tenant)
+        with contextlib.suppress(Exception):
+            await source.close()

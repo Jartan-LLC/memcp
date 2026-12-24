@@ -13,6 +13,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
 
 from memcp.backends import MemoryBackend
+from memcp.backends.cognee import CogneeBackend
 from memcp.backends.in_memory import InMemoryBackend
 from memcp.backends.mem0 import Mem0Backend
 from memcp.backends.sqlite import SqliteBackend
@@ -67,6 +68,10 @@ def _create_backend(config: Config) -> MemoryBackend:
         if not config.mem0_api_base or not config.mem0_api_key:
             raise ValueError("MEM0_API_BASE and MEM0_API_KEY required for mem0 backend")
         return Mem0Backend(config.mem0_api_base, config.mem0_api_key)
+    if config.memcp_backend == "cognee":
+        if not config.cognee_api_base or not config.cognee_api_key:
+            raise ValueError("COGNEE_API_BASE and COGNEE_API_KEY required for cognee backend")
+        return CogneeBackend(config.cognee_api_base, config.cognee_api_key)
     raise ValueError(f"Unknown backend: {config.memcp_backend}")
 
 
