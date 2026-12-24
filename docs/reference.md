@@ -71,8 +71,9 @@ It is `null` for a memory written by 0.1.2 or earlier, which didn't record autho
 records which key wrote the memory, not where the facts came from —
 see the server's own MCP instructions for how a client is told to treat it.
 
-sqlite and in_memory keep `author` outside metadata, where no caller can write it. mem0
-keeps it in metadata under the reserved key `_memcp_system`. memcp refuses `_memcp_` keys
+`sqlite` and `in_memory` keep `author` outside metadata, where no caller can write it.
+`mem0` keeps it in metadata under the reserved key `_memcp_system`; `cognee` keeps it in the
+item's external metadata, outside caller metadata. memcp refuses `_memcp_` keys
 in callers' metadata, but 0.1.2 and earlier stored them as given, and memcp can't
 enumerate a mem0 install's spaces to clean them. **Sweep a mem0 store for `_memcp_system`
 before this version serves it.** Otherwise a key planted earlier reads back as an `author`
@@ -147,7 +148,7 @@ without `metadata` leaves the stored metadata as it is, and `metadata: {}` clear
 | `export_memories` | Export memories as JSON (max 10k; `truncated: true` when it stops there or the backend's list may be incomplete). For backup/migration. Output compatible with `import_memories` (requires `list_memories`) |
 | `import_memories` | Batch-import from JSON. Dedup via exact content match, scope-aware; `dedup_incomplete: true` means dedup may have missed existing memories, so duplicates are possible. `on_conflict`: skip, overwrite, duplicate (requires `list_memories`; overwrite requires `update_memory`) |
 | `memory_history` | Change log for a memory: timestamps and previous/current content per create/update event |
-| `memory_entities` | Knowledge graph: entities and relationships. Registered only by a backend that has one — `mem0` does, `sqlite` and `in_memory` do not, so it is absent on a keyless install. `incomplete: true` means the counts may miss some memories. Not a search tool — use `search_memory` for topics |
+| `memory_entities` | Knowledge graph: entities and relationships. Registered only by a backend that has one — `mem0` does; `sqlite`, `in_memory` and `cognee` do not, so it is absent on a keyless install. `incomplete: true` means the counts may miss some memories. Not a search tool — use `search_memory` for topics |
 
 ### Errors
 
@@ -257,8 +258,8 @@ not, for any pair of backends:
 | History | Exports carry current content only, not the change log. |
 | `author` | Imports are stamped with the importing key's name. |
 
-Retrieval follows the target: after a move from `mem0` to `sqlite` or `in_memory`,
-search is keyword matching (see Known limitations).
+Retrieval follows the target: after a move to `sqlite` or `in_memory`, search is
+keyword matching; on `mem0` and `cognee`, it is semantic (see Known limitations).
 
 ## See also
 

@@ -17,17 +17,28 @@ from tests.keys import write_keys_file
 
 COGNEE_TEST_BASE = "https://cognee.test/cognee-api"
 COGNEE_DATASETS_URL = f"{COGNEE_TEST_BASE}/api/v1/datasets"
+COGNEE_TEST_KEY = "not-a-real-cognee-credential"
 
 
 def _cognee_config(**overrides: str) -> Config:
     settings = {
         "MEMCP_BACKEND": "cognee",
         "cognee_api_base": COGNEE_TEST_BASE,
-        "cognee_api_key": "not-a-real-cognee-credential",
+        "cognee_api_key": COGNEE_TEST_KEY,
         "MEMCP_HOST": "127.0.0.1",
     }
     settings.update(overrides)
     return Config.model_validate(settings)
+
+
+async def test_create_app_builds_cognee_backend_without_contacting_cognee():
+    with respx.mock(assert_all_called=False) as routes:
+        _app, backend = create_app(_cognee_config())
+        assert isinstance(backend, CogneeBackend)
+        assert routes.calls == []
+        assert backend._client._base_url == COGNEE_TEST_BASE
+        assert backend._client._http.headers["X-Api-Key"] == COGNEE_TEST_KEY
+    await backend.close()
 
 
 async def test_health_endpoint_unhealthy_for_cognee():
@@ -53,7 +64,7 @@ async def test_health_endpoint_healthy_for_cognee():
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             resp = await client.get("/health")
     assert route.called
-    assert route.calls.last.request.headers["X-Api-Key"] == "not-a-real-cognee-credential"
+    assert route.calls.last.request.headers["X-Api-Key"] == COGNEE_TEST_KEY
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "healthy"

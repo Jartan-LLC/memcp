@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "mappings": [
+    {
+      "obligation_id": "OBL-001",
+      "file": "tests/backends/test_cognee_core.py",
+      "assertion": "the delivered CogneeBackend required-contract suite in tests/backends/test_cognee_core.py, together with tests/backends/test_cognee_optional.py, runs unchanged under make check",
+      "command_index": 1
+    },
+    {
+      "obligation_id": "OBL-002",
+      "file": "tests/test_config.py",
+      "assertion": "test_cognee_config_accepts_base_url_and_key, test_cognee_requires_its_base_url, test_cognee_requires_its_api_key, test_a_config_error_does_not_quote_the_cognee_api_key, test_an_empty_cognee_setting_counts_as_missing, test_other_backends_need_no_cognee_settings and test_mem0_needs_no_cognee_settings",
+      "command_index": 0
+    },
+    {
+      "obligation_id": "OBL-003",
+      "file": "tests/http/test_health.py",
+      "assertion": "test_create_app_builds_cognee_backend_without_contacting_cognee uses a test-only credential and no live Cognee I/O; config and health tests pass with Cognee and mem0 environment variables unset",
+      "command_index": 0
+    },
+    {
+      "obligation_id": "OBL-004",
+      "file": "tests/http/test_health.py",
+      "assertion": "the new startup no-network test and the config/health suites pass under make check",
+      "command_index": 1
+    },
+    {
+      "obligation_id": "OBL-007",
+      "file": "tests/test_layering.py",
+      "assertion": "test_only_policy_calls_a_backend and test_only_the_app_and_the_generator_construct_a_backend verify backend calls stay in policy and create_app is a sole constructor",
+      "command_index": 1
+    },
+    {
+      "obligation_id": "OBL-010",
+      "approved_reference_id": "SRC-REF-ENV"
+    },
+    {
+      "obligation_id": "OBL-011",
+      "file": "tests/backends/test_cognee_optional.py",
+      "assertion": "test_declares_list_semantic_extraction_and_ceiling and test_memory_status_and_tools_match_declarations confirm the adapter declarations the reference enumerations match",
+      "command_index": 1
+    }
+  ]
+}
