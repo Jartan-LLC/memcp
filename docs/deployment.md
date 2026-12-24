@@ -140,12 +140,18 @@ adapter is verified against self-hosted Cognee 1.6.6.
        ports:
          - "127.0.0.1:8000:8000"
        environment:
-         LLM_API_KEY: ${LLM_API_KEY:?set LLM_API_KEY to your LLM provider key}
+         LLM_API_KEY: ${LLM_API_KEY:?set LLM_API_KEY to your OpenAI API key}
+         DEFAULT_USER_PASSWORD: ${DEFAULT_USER_PASSWORD:?set DEFAULT_USER_PASSWORD to log in}
        volumes:
          - cognee_storage:/cognee-storage
    volumes:
      cognee_storage:
    ```
+
+   This snippet uses Cognee's default OpenAI LLM and embeddings. For another
+   provider, add its `LLM_PROVIDER`, `LLM_MODEL` and `LLM_ENDPOINT`, and its
+   `EMBEDDING_*` settings, as in Cognee's
+   [`.env.template`](https://github.com/topoteretes/cognee/blob/main/.env.template).
 
 2. Create an API key for memcp: sign in to Cognee and create one with
    `POST /api/v1/auth/api-keys`, as in Cognee's
