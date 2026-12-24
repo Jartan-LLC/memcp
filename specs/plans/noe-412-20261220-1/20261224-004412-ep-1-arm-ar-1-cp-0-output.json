@@ -1,0 +1,28 @@
+[
+  {
+    "desc": "Add the Cognee startup no-network test and align the remaining docs/reference.md backend enumerations with the adapter declarations",
+    "done_when": "tests/http/test_health.py has a startup test that builds a CogneeBackend through create_app with respx and asserts zero Cognee HTTP requests, the configured base URL and the configured test credential; docs/reference.md names cognee alongside sqlite and in_memory in the author-storage paragraph and the memory_entities row; acceptance manifest committed with one mapping per allocated obligation; pytest tests/test_config.py tests/http/test_health.py and make check pass with COGNEE_API_BASE, COGNEE_API_KEY, MEM0_API_BASE and MEM0_API_KEY unset.",
+    "scope": "Owns tests/http/test_health.py, docs/reference.md backend enumerations at the author-storage paragraph and memory_entities row, and specs/plans/noe-412-20261220-1/acceptance-ep-1-arm-ar-1-cp-0.json; preserves delivered memcp/config.py, memcp/http/app.py, tests/test_config.py, docs/deployment.md, .env.example, CHANGELOG.md and all adapter, policy, tool, conformance and live-proof code unchanged.",
+    "spec_ref": "specs/runs/noe-412-20261220-1.md#General Specification",
+    "plan_ref": "specs/plans/noe-412-20261220-1/20261224-004412-ep-1-arm-ar-1-cp-0.md#Task 1: Close residual Scope 2 startup-test and reference-enumeration gaps",
+    "validation": [
+      "pytest tests/test_config.py tests/http/test_health.py",
+      "make check"
+    ],
+    "depends_on": [],
+    "rca_required": false,
+    "decomposition": {
+      "owned_files": [
+        "tests/http/test_health.py",
+        "docs/reference.md",
+        "specs/plans/noe-412-20261220-1/acceptance-ep-1-arm-ar-1-cp-0.json"
+      ],
+      "owned_modules": [],
+      "read_only_depends_on": [],
+      "read_only_task_depends_on": [],
+      "interfaces_owned": [],
+      "interfaces_consumed": [],
+      "coverage_notes": "Closes the two residual Scope 2 gaps: startup no-network test and docs/reference.md backend-enumeration alignment; delivered config, app wiring and operator docs are preserved and verified."
+    }
+  }
+]
