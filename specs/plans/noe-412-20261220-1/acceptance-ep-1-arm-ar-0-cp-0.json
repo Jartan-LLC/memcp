@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "mappings": [
+    {
+      "obligation_id": "OBL-001",
+      "file": "tests/backends/test_cognee_core.py",
+      "assertion": "test_declarations_and_undeclared_operations plus required lifecycle, search and bulk-delete tests",
+      "command_index": 0
+    },
+    {
+      "obligation_id": "OBL-002",
+      "file": "tests/backends/test_cognee_optional.py",
+      "assertion": "test_declares_list_semantic_extraction_and_ceiling and test_memory_status_and_tools_match_declarations",
+      "command_index": 0
+    },
+    {
+      "obligation_id": "OBL-005",
+      "file": "tests/tools/test_surface.py",
+      "assertion": "test_tool_surface_has_twelve_tools and test_tool_surface_matches_the_snapshot",
+      "command_index": 1
+    },
+    {
+      "obligation_id": "OBL-006",
+      "file": "tests/backends/test_cognee_core.py",
+      "assertion": "test_http_error_maps_to_memory_api_error_without_store_response and test_timeout_and_network_errors_map_to_fixed_statuses",
+      "command_index": 0
+    },
+    {
+      "obligation_id": "OBL-007",
+      "file": "tests/backends/test_cognee_core.py",
+      "assertion": "test_add_refuses_reserved_metadata_before_any_request and test_near_partition_never_reads_or_changes_another_partitions_memory",
+      "command_index": 0
+    },
+    {
+      "obligation_id": "OBL-008",
+      "file": "tests/backends/test_cognee_core.py",
+      "assertion": "test_search_filters_scope_sorts_scores_and_rebuilds_memories",
+      "command_index": 0
+    },
+    {
+      "obligation_id": "OBL-011",
+      "file": "tests/backends/test_cognee_optional.py",
+      "assertion": "test_list_returns_stored_fields_and_isolates_partitions, test_list_filters_by_scope_and_refuses_bad_scope_before_store, test_list_paginates_with_cursor_and_reaches_each_memory_once and test_list_marks_every_page_incomplete_at_the_ceiling",
+      "command_index": 0
+    },
+    {
+      "obligation_id": "OBL-012",
+      "approved_reference_id": "SRC-ARCH-PACKAGES"
+    }
+  ]
+}

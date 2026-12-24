@@ -34,7 +34,7 @@ Calls go down the table, never up.
 | `memcp/http/` | HTTP, Host checks, `/health`, resolving a bearer token to its key; `app.py` builds the backend and the policy object at startup | Calls a backend method |
 | `memcp/tools/` | The MCP tools: names, argument schemas, result shapes, error responses. Calls the policy object it is given, and reads the backend's capabilities from it | Makes a policy decision, or holds a backend |
 | `memcp/policy/` | Every policy decision, including what each key may do; import, export and migration; the only caller of a backend method; removes the partition and every system field but the author from what it returns | Knows a store's API |
-| `memcp/backends/` | One backend per kind of store (mem0, sqlite, in_memory): storing, searching, fetching, history | Makes a policy decision |
+| `memcp/backends/` | One backend per kind of store (mem0, sqlite, in_memory, cognee): storing, searching, fetching, history | Makes a policy decision |
 
 Shared by all of them and importing nothing else from memcp: `types.py` (`Memory`,
 `HistoryEntry`, result types, `MemoryAPIError`, `PolicyError`), `identity.py` (key, grant,
@@ -50,7 +50,7 @@ memcp/
   policy/     __init__.py (one method per operation), access.py, scope.py, metadata.py,
               results.py, transfer.py, audit.py
   backends/   base.py (the contract), capabilities.py, keyword.py, in_memory.py, sqlite.py,
-              mem0/ (client.py, adapter.py)
+              mem0/ (client.py, adapter.py), cognee/ (client.py, adapter.py)
 ```
 
 Tests mirror the packages (`tests/http/`, `tests/tools/`, `tests/policy/`,
