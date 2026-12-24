@@ -132,14 +132,13 @@ def test_relevance_score_turns_distance_into_similarity(distance: object, score:
 async def test_declarations_and_undeclared_operations(backend: CogneeBackend):
     assert isinstance(backend.capabilities(), set)
     assert backend.capabilities() <= set(ALL_CAPABILITIES)
+    assert backend.capabilities() == {"list", "entities"}
     assert backend.retrieval == "semantic"
     assert backend.scope_keys() == ["agent_id", "run_id"]
     with pytest.raises(NotImplementedError):
         await backend.update(PARTITION, "x", "new")
     with pytest.raises(NotImplementedError):
         await backend.history(PARTITION, "x")
-    with pytest.raises(NotImplementedError):
-        await backend.entities(PARTITION)
 
 
 @respx.mock

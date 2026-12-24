@@ -15,12 +15,14 @@ import json
 import logging
 import math
 import time
+from datetime import UTC, datetime
 from typing import Any, cast
 
 from memcp.backends.base import MemoryBackend, refuse_partition, refuse_reserved_metadata
 from memcp.backends.cognee.client import CogneeClient
 from memcp.types import (
     AddResult,
+    EntitiesResult,
     HealthStatus,
     ListResult,
     Memory,
@@ -202,11 +204,60 @@ def _effective_system(stored: dict[str, Any], requested: System | None) -> dict[
     return effective
 
 
+def _earliest_and_latest(values: list[Any]) -> tuple[str | None, str | None]:
+    """The earliest and latest ISO timestamps, skipping missing or invalid ones."""
+    dated: list[tuple[datetime, str]] = []
+    for value in values:
+        if value is None:
+            continue
+        try:
+            parsed = datetime.fromisoformat(str(value))
+        except ValueError:
+            continue
+        dated.append((parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC), str(value)))
+    if not dated:
+        return None, None
+    return min(dated)[1], max(dated)[1]
+
+
+def _entity_rows(items: list[tuple[str, dict[str, Any]]]) -> list[dict[str, Any]]:
+    """Count the space's memories per agent and run, in the shared entity row shape.
+
+    Cognee's cognify graph has its own extracted nodes, not memcp scope values, and its
+    graph summary spans every dataset the key can read, so the adapter counts the space's
+    own stored memories by scope value — the same shape the mem0 adapter produces.
+    """
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for _, dto in items:
+        _, scope, _, _ = _split_external_metadata(dto.get("externalMetadata"))
+        for entity_type, key in (("agent", "agent_id"), ("run", "run_id")):
+            if scope.get(key):
+                groups.setdefault((entity_type, str(scope[key])), []).append(dto)
+    rows: list[dict[str, Any]] = []
+    for entity_type, entity_id in sorted(groups):
+        group = groups[(entity_type, entity_id)]
+        created_at, _ = _earliest_and_latest([dto.get("createdAt") for dto in group])
+        _, updated_at = _earliest_and_latest(
+            [dto.get("updatedAt") or dto.get("createdAt") for dto in group]
+        )
+        rows.append(
+            {
+                "id": entity_id,
+                "type": entity_type,
+                "total_memories": len(group),
+                "created_at": created_at,
+                "updated_at": updated_at,
+            }
+        )
+    return rows
+
+
 class CogneeBackend(MemoryBackend):
     """Adapter for a Cognee REST API."""
 
-    # Cognee's low-level add stores content verbatim; cognify builds a graph but does
-    # not rewrite or remove the stored memory rows.
+    # Cognee's add stores the content verbatim and cognify builds a knowledge graph of
+    # extracted entities and relationships from it, but never rewrites or removes the
+    # stored memory rows — so add(infer=True) stores content verbatim.
     extracts_facts = False
     retrieval = "semantic"
     # List stops at this many reachable memories and marks every page incomplete
@@ -656,7 +707,7 @@ class CogneeBackend(MemoryBackend):
             return HealthStatus(status="unhealthy", backend="cognee", latency_ms=round(latency, 1))
 
     def capabilities(self) -> set[str]:
-        return {"list"}
+        return {"list", "entities"}
 
     def scope_keys(self) -> list[str]:
         return list(SCOPE_KEYS)
@@ -701,6 +752,22 @@ class CogneeBackend(MemoryBackend):
             content = await self._raw_content(dataset_id, str(dto.get("id", "")))
             memories.append(_memory_from_dto(dto, content))
         return ListResult(memories=memories, next_cursor=next_cursor, incomplete=incomplete)
+
+    async def entities(
+        self,
+        partition: str,
+        *,
+        scope: dict[str, Any] | None = None,
+        limit: int = 100,
+    ) -> EntitiesResult:
+        # Cognee's graph endpoints are keyed by dataset and its graph summary spans every
+        # dataset the key can read, and their nodes are extracted entities rather than
+        # memcp's scope values. Count the space's own memories by scope value instead,
+        # as the mem0 adapter does; the graph's relationships are left out.
+        refuse_partition(self, partition)
+        _check_scope(scope)
+        items, incomplete = await self._list_items(partition, scope)
+        return EntitiesResult(entities=_entity_rows(items)[:limit], incomplete=incomplete)
 
     # --- lifecycle ---
 

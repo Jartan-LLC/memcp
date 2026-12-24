@@ -233,7 +233,7 @@ async def _call_optional(backend: CogneeBackend, capability: str) -> object:
 
 async def test_declares_list_semantic_extraction_and_ceiling(cognee):
     backend, _ = cognee
-    assert backend.capabilities() == {"list"}
+    assert backend.capabilities() == {"list", "entities"}
     assert backend.retrieval == "semantic"
     assert backend.extracts_facts is False
     assert backend.list_ceiling is not None
@@ -244,7 +244,7 @@ async def test_declares_list_semantic_extraction_and_ceiling(cognee):
 async def test_undeclared_optional_operations_raise_before_http(cognee):
     backend, fake = cognee
     fake.install()
-    for capability in ("update", "history", "entities"):
+    for capability in ("update", "history"):
         assert capability not in backend.capabilities()
         with pytest.raises(NotImplementedError):
             await _call_optional(backend, capability)
@@ -274,10 +274,15 @@ async def test_memory_status_and_tools_match_declarations(cognee):
     assert status["retrieval"] == "semantic"
     assert status["extracts_facts"] is False
     assert status["list_ceiling"] == backend.list_ceiling
-    assert set(status["capabilities"]) == {"get_memory", "list_memories"}
+    assert set(status["capabilities"]) == {"get_memory", "list_memories", "memory_entities"}
     assert set(status["capabilities"]) <= mcp.tool_names
-    assert {"list_memories", "export_memories", "import_memories"} <= mcp.tool_names
-    assert not ({"update_memory", "memory_history", "memory_entities"} & mcp.tool_names)
+    assert {
+        "list_memories",
+        "export_memories",
+        "import_memories",
+        "memory_entities",
+    } <= mcp.tool_names
+    assert not ({"update_memory", "memory_history"} & mcp.tool_names)
 
 
 @respx.mock
@@ -468,6 +473,40 @@ async def test_list_at_exact_ceiling_is_incomplete_and_below_is_complete(cognee)
     assert len(exact.memories) == 2
     assert exact.next_cursor is None
     assert exact.incomplete is True
+
+
+# ---------------------------------------------------------------------------
+# entities
+# ---------------------------------------------------------------------------
+
+
+@respx.mock
+async def test_entities_counts_scope_values_and_isolates_partitions(cognee):
+    backend, fake = cognee
+    fake.install()
+    fake.seed(PARTITION, {"agent_id": "own"}, [{"content": "own one"}, {"content": "own two"}])
+    fake.seed(PARTITION, {"agent_id": "own", "run_id": "r1"}, [{"content": "own run"}])
+    fake.seed("other-partition", {"agent_id": "elsewhere"}, [{"content": "other"}])
+
+    result = await backend.entities(PARTITION)
+
+    assert result.incomplete is False
+    assert result.relationships == []
+    by_id = {row["id"]: row for row in result.entities}
+    assert set(by_id) == {"own", "r1"}
+    assert by_id["own"]["type"] == "agent"
+    assert by_id["own"]["total_memories"] == 3
+    assert by_id["r1"]["type"] == "run"
+    assert by_id["r1"]["total_memories"] == 1
+    assert all(row["id"] != PARTITION for row in result.entities)
+
+
+@respx.mock
+async def test_entities_empty_space_returns_no_rows(cognee):
+    backend, fake = cognee
+    fake.install()
+    result = await backend.entities(PARTITION)
+    assert (result.entities, result.relationships, result.incomplete) == ([], [], False)
 
 
 # ---------------------------------------------------------------------------

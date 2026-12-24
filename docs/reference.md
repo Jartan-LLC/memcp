@@ -9,7 +9,7 @@ mid-task rather than read through. For getting a deployment running, see
 - Docker, for `docker-compose.yml`
 - Python 3.12+, to run the server directly
 - For `MEMCP_BACKEND=mem0`: a running [mem0](https://github.com/mem0ai/mem0) instance
-- For `MEMCP_BACKEND=cognee`: a running Cognee REST service with authentication enabled
+- For `MEMCP_BACKEND=cognee`: a running [Cognee](https://github.com/topoteretes/cognee) REST service with authentication enabled
 
 ## Environment variables
 
@@ -132,7 +132,7 @@ without `metadata` leaves the stored metadata as it is, and `metadata: {}` clear
 
 | Tool | Description |
 |---|---|
-| `add_memory` | Store a fact/preference/decision. On `mem0`, extracts facts by default (may store nothing) and `infer=false` stores verbatim. On `sqlite`, `in_memory` and `cognee` there is no fact extraction, so content is always stored verbatim and `infer` has no effect — the tool's own description says which, per deployment. Each result's `event` is `add`, `update` or `delete`. Bulk: use `import_memories` |
+| `add_memory` | Store a fact/preference/decision. On `mem0`, extracts facts by default (may store nothing) and `infer=false` stores verbatim. On `sqlite`, `in_memory` and `cognee`, content is stored verbatim and `infer` has no effect; on `cognee`, a knowledge graph is built from it at the same time — the tool's own description says which, per deployment. Each result's `event` is `add`, `update` or `delete`. Bulk: use `import_memories` |
 | `search_memory` | Ranked search — semantic on `mem0` and `cognee`, keyword on `sqlite` and `in_memory`. `threshold` filters by minimum score (0-1). For browsing: `list_memories` |
 | `get_memory` | Fetch one memory by ID. Returns full content, scope, and metadata |
 | `delete_memory` | Delete one memory by ID. Confirm with user first |
@@ -148,7 +148,7 @@ without `metadata` leaves the stored metadata as it is, and `metadata: {}` clear
 | `export_memories` | Export memories as JSON (max 10k; `truncated: true` when it stops there or the backend's list may be incomplete). For backup/migration. Output compatible with `import_memories` (requires `list_memories`) |
 | `import_memories` | Batch-import from JSON. Dedup via exact content match, scope-aware; `dedup_incomplete: true` means dedup may have missed existing memories, so duplicates are possible. `on_conflict`: skip, overwrite, duplicate (requires `list_memories`; overwrite requires `update_memory`) |
 | `memory_history` | Change log for a memory: timestamps and previous/current content per create/update event |
-| `memory_entities` | Knowledge graph: entities and relationships. Registered only by a backend that has one — `mem0` does; `sqlite`, `in_memory` and `cognee` do not, so it is absent on a keyless install. `incomplete: true` means the counts may miss some memories. Not a search tool — use `search_memory` for topics |
+| `memory_entities` | Knowledge graph: entities and relationships. Registered only by a backend that has one — `mem0` and `cognee` do; `sqlite` and `in_memory` do not, so it is absent on a keyless install. `incomplete: true` means the counts may miss some memories. Not a search tool — use `search_memory` for topics |
 
 ### Errors
 
@@ -213,10 +213,16 @@ schema, and a `migrate()` call with a blank operator.
 
 - Requires a running Cognee REST service with authentication enabled; memcp does not
   provision or start Cognee. The adapter is verified against self-hosted Cognee 1.6.6
-- Retrieval is semantic. `add_memory` stores content verbatim: `infer` is accepted and
-  ignored, and `memory_status` reports `extracts_facts: false`
-- Optional tools follow the adapter's declarations: `memory_status` reports them, and
-  tools behind operations Cognee does not declare are not registered
+- Retrieval is semantic. `add_memory` stores and returns the content verbatim: `infer`
+  is accepted and ignored, and `memory_status` reports `extracts_facts: false`. Cognee's
+  own pipeline extracts entities and relationships into its knowledge graph when a
+  memory is stored
+- `memory_entities` reports each memory's `agent_id` and `run_id` values as the entities,
+  and leaves relationships out. Cognee's graph nodes are extracted entities rather than
+  these scope values, and its graph summary spans every dataset the key can read, so the
+  adapter counts the space's own memories instead (as mem0 does)
+- Optional tools follow the adapter's declarations: `update_memory` and `memory_history`
+  are not registered, since Cognee does not declare those operations
 
 **mem0 backend — upstream constraints:**
 

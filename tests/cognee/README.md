@@ -96,14 +96,14 @@ Expected result on Cognee 1.6.6:
 
 - Zero failures and zero environment skips.
 - Skips only for capability-gated tests of optional capabilities the Cognee
-  adapter honestly does not declare (`update`, `history`, `entities` while
-  `capabilities()` is `{"list"}`).
-- Required conformance tests, declared `list` tests and all 7 Cognee round-trip
-  pairs pass.
+  adapter honestly does not declare (`update` and `history`; `capabilities()` is
+  `{"list", "entities"}`).
+- Required conformance tests, declared `list` and `entities` tests and all 7 Cognee
+  round-trip pairs pass.
 - If `COGNEE_API_BASE` or `COGNEE_API_KEY` is unset, Cognee cases skip cleanly.
   If both are set but the instance is unreachable or rejects the credential, the
   cases fail rather than skip; that is a proof failure, not an environment skip.
-- If a pair cannot run, record that honestly in `docs/cognee-proof.md`; never
+- If a pair cannot run, record that honestly in the proof record; never
   claim an unrun pair passed.
 
 ## Confirm the configured backend reports healthy
@@ -178,7 +178,7 @@ curl -sS -X DELETE -H "X-Api-Key: $COGNEE_API_KEY" \
   "$COGNEE_API_BASE/api/v1/datasets/<proof_created_id>"
 ```
 
-Record the final counts in `docs/cognee-proof.md`: the proof shows
+Record the final counts in the proof record: the proof shows
 `proof_created=0` after cleanup and `pre_existing` unchanged from
 `total_datasets_before`.
 
@@ -199,4 +199,4 @@ backend affected.
 `COGNEE_API_KEY` is a run-scoped credential supplied by the environment and is
 revoked after verification. `MEM0_API_KEY` is the disposable stack's fixed test
 key from `tests/mem0/docker-compose.yml` and belongs only in the proof shell. Never
-commit or record either key value in `docs/cognee-proof.md` or any tracked file.
+commit or record either key value in a tracked file.

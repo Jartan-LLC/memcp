@@ -10,11 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **The `cognee` backend.** Set `MEMCP_BACKEND=cognee` with `COGNEE_API_BASE` and
-  `COGNEE_API_KEY` to use a running Cognee service (verified against self-hosted Cognee
-  1.6.6) as memcp's memory store. memcp refuses to start when either setting is missing.
-  Retrieval is semantic, and `add_memory` stores content verbatim (`infer` is ignored,
-  `extracts_facts: false`). memcp does not provision Cognee; optional tools follow the
-  adapter's declarations as reported by `memory_status`.
+  `COGNEE_API_KEY` to store memories in a running Cognee REST service. memcp refuses to
+  start without either setting, and does not provision the service. Search is by meaning.
+  `add_memory` stores content verbatim (`infer` is ignored, `extracts_facts: false`),
+  and `memory_entities` reports the memories' `agent_id` and `run_id` values.
 
 ## [0.2.0] - 2026-10-17
 
