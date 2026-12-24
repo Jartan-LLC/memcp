@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "mappings": [
+    {
+      "obligation_id": "OBL-001",
+      "file": "tests/test_conformance_fixtures.py",
+      "assertion": "the controlled-environment gating tests assert Cognee backend and all 7 pair cases skip naming cognee/COGNEE_API_BASE/COGNEE_API_KEY when settings are unset or empty, the configured-unreachable test fails rather than skips, and the existing conformance suite runs unchanged",
+      "command_index": 0
+    },
+    {
+      "obligation_id": "OBL-003",
+      "approved_reference_id": "SRC-GOAL-PROOF"
+    },
+    {
+      "obligation_id": "OBL-004",
+      "file": "tests/test_conformance_fixtures.py",
+      "assertion": "the fixture-contract tests pass and make check exits 0 with COGNEE_API_BASE, COGNEE_API_KEY, MEM0_API_BASE and MEM0_API_KEY unset",
+      "command_index": 1
+    },
+    {
+      "obligation_id": "OBL-005",
+      "approved_reference_id": "SRC-GOAL-SCOPE"
+    },
+    {
+      "obligation_id": "OBL-006",
+      "approved_reference_id": "SRC-GOAL-RISKS"
+    },
+    {
+      "obligation_id": "OBL-009",
+      "approved_reference_id": "SRC-ROADMAP-V03"
+    }
+  ]
+}

@@ -26,15 +26,21 @@ BACKENDS = ("in_memory", "sqlite", "mem0", "cognee")
 PAIRS = [(source, target) for source in BACKENDS for target in BACKENDS]
 
 
+_REQUIRED_ENV = {
+    "mem0": ("MEM0_API_BASE", "MEM0_API_KEY"),
+    "cognee": ("COGNEE_API_BASE", "COGNEE_API_KEY"),
+}
+
+
 def _skip_unavailable(*names: str) -> None:
-    if "mem0" in names and not (
-        os.environ.get("MEM0_API_BASE") and os.environ.get("MEM0_API_KEY")
-    ):
-        pytest.skip("mem0: MEM0_API_BASE and MEM0_API_KEY are not set")
-    if "cognee" in names and not (
-        os.environ.get("COGNEE_API_BASE") and os.environ.get("COGNEE_API_KEY")
-    ):
-        pytest.skip("cognee: COGNEE_API_BASE and COGNEE_API_KEY are not set")
+    missing = [
+        f"{name}: {variables[0]} and {variables[1]} are not set"
+        for name in dict.fromkeys(names)
+        if (variables := _REQUIRED_ENV.get(name)) is not None
+        and not all(os.environ.get(variable) for variable in variables)
+    ]
+    if missing:
+        pytest.skip("; ".join(missing))
 
 
 def _open(name: str, directory: Path) -> MemoryBackend:
