@@ -6,9 +6,9 @@
       "integrity": "sha256:496de55654945872c8e252636505da52496325c74b30a5c9dedeac60f50f38ca"
     },
     "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
-      "version": "1.10.3",
-      "resolved": "ghcr.io/devcontainers/features/docker-outside-of-docker@sha256:b499ed838d362615b0681c2eca96525b009ecdbc1f2679351930b10fd3894bcd",
-      "integrity": "sha256:b499ed838d362615b0681c2eca96525b009ecdbc1f2679351930b10fd3894bcd"
+      "version": "1.11.0",
+      "resolved": "ghcr.io/devcontainers/features/docker-outside-of-docker@sha256:7e91ad401969374e320343c36866565260db6a579acec214df46e9682b4b3a52",
+      "integrity": "sha256:7e91ad401969374e320343c36866565260db6a579acec214df46e9682b4b3a52"
     },
     "ghcr.io/devcontainers/features/github-cli:1": {
       "version": "1.1.3",
@@ -36,19 +36,19 @@
       "integrity": "sha256:6502c7a8c7b6a0b38bbd720d6df3d75db883c62fe5ea82e3628222addefdb443"
     },
     "ghcr.io/jartan-llc/enchantments/grimoire:1": {
-      "version": "1.1.0",
-      "resolved": "ghcr.io/jartan-llc/enchantments/grimoire@sha256:9e22983577b4c900b4d91a43af605115b422067114d82524e5f29471009f600f",
-      "integrity": "sha256:9e22983577b4c900b4d91a43af605115b422067114d82524e5f29471009f600f"
+      "version": "1.2.0",
+      "resolved": "ghcr.io/jartan-llc/enchantments/grimoire@sha256:f116e1b3a66ede7d6ea272bddad41e6bc45c9e4eade991a544fd05d3752f44ab",
+      "integrity": "sha256:f116e1b3a66ede7d6ea272bddad41e6bc45c9e4eade991a544fd05d3752f44ab"
     },
     "ghcr.io/jartan-llc/enchantments/liza-toolchain:1": {
-      "version": "1.7.0",
-      "resolved": "ghcr.io/jartan-llc/enchantments/liza-toolchain@sha256:7e6c42fc085e576349b806254afd53d4a88f62afc70d6b03c6baaddbda04515d",
-      "integrity": "sha256:7e6c42fc085e576349b806254afd53d4a88f62afc70d6b03c6baaddbda04515d"
+      "version": "1.8.0",
+      "resolved": "ghcr.io/jartan-llc/enchantments/liza-toolchain@sha256:7147526e0d4579587ca5f612c459a541d9b4d6244e0cc09ba36a008b0b6ae749",
+      "integrity": "sha256:7147526e0d4579587ca5f612c459a541d9b4d6244e0cc09ba36a008b0b6ae749"
     },
     "ghcr.io/jartan-llc/enchantments/liza:1": {
-      "version": "1.5.0",
-      "resolved": "ghcr.io/jartan-llc/enchantments/liza@sha256:3d025503073d54d2924141fafec6728681b9d6ca9bcebbc6cebee4e45b9bd59c",
-      "integrity": "sha256:3d025503073d54d2924141fafec6728681b9d6ca9bcebbc6cebee4e45b9bd59c"
+      "version": "1.6.0",
+      "resolved": "ghcr.io/jartan-llc/enchantments/liza@sha256:7c093cdb5eee27686897068089410446501499a1230ca747b01cf4eac4e010bf",
+      "integrity": "sha256:7c093cdb5eee27686897068089410446501499a1230ca747b01cf4eac4e010bf"
     }
   }
 }
