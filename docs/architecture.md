@@ -8,6 +8,11 @@ This is the design memcp's restructure builds to, from the package move in
 [#116](https://github.com/Jartan-LLC/memcp/issues/116) on. A file, check or setting it names
 that isn't in the tree belongs to that design, not to the code.
 
+memcp is a gateway: it sits between AI clients and memory backends, owns identity, access,
+isolation, auditing and migration, and leaves each backend its own way of extracting,
+searching and connecting memories. Parts marked "planned" are not implemented;
+[ROADMAP.md](../ROADMAP.md) gives their order.
+
 ## Terms
 
 | Term | Meaning |
@@ -24,6 +29,10 @@ that isn't in the tree belongs to that design, not to the code.
 | Policy decision | A decision about what memcp accepts from a client or returns to it: the space a call reaches, what a key's grant allows, scope, authorship, metadata and limits. |
 | Policy object | The instance of `policy.Policy` that `http/app.py` builds around the backend; `tools/` calls only it. |
 | Capabilities | What a backend declares about itself: its optional operations (`update`, `list`, `history`, `entities`), its retrieval kind, whether it extracts facts, and its list ceiling (the most memories its `list` can reach), if it has one. |
+| Placement | Planned: the one backend that holds a space. Today one deployment runs one backend, set by `MEMCP_BACKEND`. |
+| Capability card | Planned: what `memory_status` returns about a backend: its name and version, the operations and native tools it offers, retrieval kind, whether it extracts facts, scope keys, limits, and what it can't do. Today `memory_status` returns part of this. |
+| Native tool | Planned: an MCP tool that only one backend offers, declared by that backend. |
+| Receipt | Planned: memcp's permanent record of one step of a migration: counts, hashes and losses, never memory content or secrets. |
 
 ## Packages
 
@@ -56,10 +65,13 @@ memcp/
 Tests mirror the packages (`tests/http/`, `tests/tools/`, `tests/policy/`,
 `tests/backends/`); `tests/conformance/` holds every backend to its contract.
 
+Planned modules in `memcp/policy/` will choose the backend for a space, keep migration
+receipts and count usage.
+
 ## Rules for changes
 
 1. Make each policy decision once, in `memcp/policy/`. A backend also enforces the store
-   invariants listed under "What a backend guarantees"; don't remove them as duplicates of
+   invariants listed under "Required of every backend"; don't remove them as duplicates of
    policy's checks. A backend never relaxes or reinterprets a policy decision.
 2. A module imports only from packages below it in the table, or from `types.py`,
    `identity.py` and `config.py`. Modules inside one package may import each other. A test
@@ -76,7 +88,11 @@ Tests mirror the packages (`tests/http/`, `tests/tools/`, `tests/policy/`,
    calling a backend, and checks every result it can on the way back (the checks are listed
    per operation below).
 6. Each policy decision has a test that calls `policy/` directly with input that breaks it.
-   Each backend guarantee has a test in `tests/conformance`, run against every backend.
+   Each guarantee under "Required of every backend" has a test in `tests/conformance`, run
+   against every backend; each check under "Checks for what a backend declares" runs only
+   where the operation is declared.
+7. Tools are registered from what a backend declares. Neither `tools/` nor `policy/` branches
+   on which backend is in use.
 
 ## Keys and access
 
@@ -200,7 +216,13 @@ whose words the facts came from.
 
 ## What a backend guarantees
 
-`backends/base.py` is the contract. A backend:
+`backends/base.py` is the contract. memcp demands something of a backend only when a named
+party breaks without it: another space's data leaks, a client loses data without being told,
+or memcp's own checks stop working. Anything else a backend declares, and clients read.
+
+### Required of every backend
+
+A backend:
 
 - takes `partition: str` on every data method and stores it byte for byte;
 - filters search, list, entities and bulk delete by exact equality on the partition, ANDed
@@ -216,17 +238,17 @@ whose words the facts came from.
 - for an id that is missing or belongs to another partition, returns `None` from `get` and
   raises `MemoryAPIError` 404 from `update`, `delete` and `history`;
 - never changes a memory's partition;
-- on update, applies the metadata patch policy passes (keys to set, keys to remove), leaving
-  every other stored key as it is, and changes the content only when content is given;
 - returns scope values as strings, compared byte for byte;
 - returns search results sorted by `score`, a number from 0 to 1 where higher is better
-  (policy applies the threshold to that score; a backend may use it as a hint);
-- returns a `next_cursor` from `list` whenever more memories exist within its declared
-  list ceiling, and marks the result incomplete when memories exist beyond it;
+  (policy applies the threshold to that score; a backend may use it as a hint). Planned: a
+  backend that ranks without scores declares that, and its `search_memory` takes no
+  `threshold`, so it never has to invent a number;
 - reports each add item's `event`: `add`, `update` or `delete`;
 - refuses a partition its store can't match by exact equality, on every call
   (`validate_partition`);
-- refuses `delete_all` with an empty scope or an empty, null or wildcard value;
+- refuses `delete_all` with an empty scope or an empty, null or wildcard value. Planned:
+  `delete_all` itself becomes optional, and memcp lists and deletes one by one on a
+  backend that offers `list` but no bulk delete;
 - declares its optional capabilities by operation name (`update`, `list`, `history`,
   `entities`), its retrieval kind (keyword or semantic), whether it extracts facts, and its
   list ceiling if it has one, and raises `NotImplementedError` for an operation it doesn't
@@ -242,6 +264,52 @@ returns.
 
 The reserved metadata set is defined once, in `backends/base.py`, and the `_memcp_`
 prefix and the wildcard and empty-value check in `types.py`; nothing else keeps a copy.
+
+Why these are demanded:
+
+| Guarantee | Who breaks without it |
+|---|---|
+| `add`, `search`, `get` and `delete` | The client, which couldn't store, find or take back a memory, and policy, which reads a memory back with `get` to check its space |
+| `scope_keys`, `health` and `close` | The client that must know which labels work, and the operator who must know whether the store is up and shut it down cleanly |
+| Exact partition matching, `validate_partition`, `None` or 404 for another space's id, a partition that never changes | Every other space: its memories could be read, changed or deleted, or shown to exist |
+| Returning the stored partition and `system`, never the requested ones | policy's space check, which would compare a request with itself and always pass |
+| Storing `system` as passed | Anyone who relies on `author` to know which key wrote a memory |
+| Refusing an unknown scope key, and an empty or wildcard `delete_all` | The client that asked for one agent's memories and deleted or read them all |
+| Refusing reserved metadata keys | Every space on a store that keeps `system` in metadata, where a client could forge it. policy refuses them first; this is the second lock |
+| Scope values as strings | policy's scope filter and import's duplicate check, which compare text |
+| Best-first search results | The client that asks for the top few |
+| An `event` for each add | policy, which must know whether a memory is left to check, and the client that was told what changed |
+| Declaring what is optional, and raising for the rest | The client that picks a tool that can't work |
+| Fixed store errors | The operator, whose store's address and responses could reach a client |
+
+### Checks for what a backend declares
+
+No backend has to offer these operations. One that does is held to this much:
+
+| Operation | Demanded | Who breaks without it | Declared instead |
+|---|---|---|---|
+| `update` | Changes only what the call names: other metadata keys and the content stay, and a removed key doesn't come back | The client that sets one key and silently loses the rest | Planned: whether it can change content, metadata or both, so a backend that can only replace text can still offer that |
+| `list` | Returns each memory once, gives a `next_cursor` while more can be reached, and marks the result incomplete when some can't be | A client can't tell a cut-off list from a full one, and an export or migration loses memories without saying so | Its list ceiling |
+| `history` | Has an entry for each change, oldest first | The client looking for what was overwritten, which would read a gap as "nothing changed" | Planned: which fields its entries have. memcp never reads them, so no shared shape is needed. Until then every backend returns the same fields, and `author` is `null` where the store can't record it |
+
+**`entities` is to be retired.** It holds every graph backend to one row shape. On mem0 and
+Cognee those rows only count memories by agent and run, which memcp can work out from
+`list`, and real graph queries don't fit the shape. Planned: a graph backend offers its own
+query tools instead. Until then a row must never contain the partition, and `incomplete`
+marks a count that may miss memories.
+
+**The capability card asks nothing more of a backend.** memcp will build the card and
+register the tools from the same declarations, and a test will compare them. For what memcp
+can't derive, such as the retrieval kind, it relies on the backend's own tests.
+
+### Left to each backend
+
+How a backend extracts facts, ranks results and builds a graph, and how it works around its
+store's limits, is tested in that backend's own tests and never compared across backends.
+For mem0 that is the stack in `tests/mem0/README.md`; for Cognee, its mocked tests and the
+live run in `tests/cognee/README.md`.
+
+### What the tests check today
 
 `tests/conformance` checks each guarantee against every backend, including:
 
@@ -260,6 +328,10 @@ prefix and the wildcard and empty-value check in `types.py`; nothing else keeps 
   leaving its `created_by` unchanged;
 - scope values returned as strings, scores in range and sorted;
 - a store error's response absent from the `MemoryAPIError` message.
+
+A test for an operation the backend doesn't declare is skipped; no other test may be. Tests
+comparing the card with the registered tools, and tests of the space check on native tools,
+are planned.
 
 ## Policy beyond spaces
 
@@ -297,16 +369,56 @@ prefix and the wildcard and empty-value check in `types.py`; nothing else keeps 
   `memory_status` reports the tools the backend's capabilities register, including
   `get_memory`, its retrieval kind, whether it extracts facts and its declared list ceiling.
 
-## Backend-specific tools (planned)
+## Planned: several backends
 
-A backend can offer MCP tools beyond the standard set when its store can do something they
-can't express, such as a graph backend answering "what's connected to project X?". The
-backend declares each tool's name, argument schema, the relation it needs, and a handler.
-`tools/` registers it under a name prefixed with the backend (`mem0_…`) and refuses a name
-that collides with another tool. Each call goes through `policy/`, which checks the
-relation, calls the handler with the authorized partition, and applies the space check to
-the memcp types the handler returns. These tools are versioned with their backend and kept
-out of the frozen surface in `docs/tool-surface.json`.
+- **Placement:** each space is on one backend. Writes go only there, and so do reads. A call
+  that names a backend the space isn't on is refused. `policy/` decides.
+- **Failure:** a backend that can't be reached, or fails, gives `timeout` or `backend_error`.
+  memcp doesn't try another backend. `/health` says which backend is unhealthy, and the
+  audit record names the backend used.
+- **Migration:** memcp compares the two capability cards and reports what would be lost,
+  pauses writes to the space, exports, imports, reads the result back, and then changes the
+  placement. The source is kept, so going back is a second change of placement; writes made
+  to the target in between are not merged back. A cut-off read, an incomplete duplicate
+  check or a failed memory stops the switch unless the operator overrides it, and the
+  receipt records the override. Repeating a migration with the same id does nothing new.
+
+## Planned: administration and usage
+
+- **Admin REST API and dashboard:** the API manages the registry from
+  [#112](https://github.com/Jartan-LLC/memcp/issues/112) and reads health, usage and the
+  audit log. The dashboard uses only that API. Both need a key with the `manager` relation,
+  which doesn't allow reading memories, and every change goes through `policy/` and is
+  audited.
+- **Usage:** memcp counts what passes through it, by backend, space, key and operation:
+  calls, errors, response time, and the number and size of memories. It never records
+  content or queries. The counts are served as metrics and through the admin API; both need
+  authorization, because they name spaces and keys.
+- **Cost:** memcp can't see the model calls a backend makes. A backend that reports tokens or
+  cost declares it, and memcp records those figures. For the others the operator can set
+  prices per call or per volume, and memcp labels the result an estimate. With neither, the
+  cost is reported as unknown, not as zero. No bundled backend's adapter reads such figures
+  today. This tells an operator what a backend costs; it doesn't bill anyone.
+- **Retention:** memcp deletes memories older than a space's limit through `list` and
+  `delete`. Where a list ceiling hides memories, it reports that some may remain.
+
+## Planned: native tools
+
+A backend can offer MCP tools beyond the shared ones when its store can do something they
+can't express, such as a graph backend answering "what's connected to project X?".
+
+The backend declares each tool's name, argument schema, the relation it needs, a handler,
+result type and version. `tools/` registers it under a name prefixed with the backend
+(`mem0_…`) and refuses a name that collides with another tool. Each call goes through
+`policy/`, which checks the relation, calls the handler with the authorized partition, and
+applies the space check to the memcp types the handler returns. That is all memcp demands of
+a native tool: a bug in its schema or results affects only the clients that call it, and is
+for the backend's own tests to catch.
+
+`docs/tool-surface.json` records the shared tools, so a change to one is deliberate and
+reaches the changelog. It doesn't freeze them. Native tools get a snapshot per backend.
+[What 1.0 promises](../ROADMAP.md#what-10-promises) says what clients and operators can rely
+on.
 
 Planned in [#107](https://github.com/Jartan-LLC/memcp/issues/107), with the other parts of
 the contract a third-party backend needs: an `open_space` hook for stores that create their

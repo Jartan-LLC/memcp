@@ -15,6 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `add_memory` stores content verbatim (`infer` is ignored, `extracts_facts: false`),
   and `memory_entities` reports the memories' `agent_id` and `run_id` values.
 
+### Changed
+
+- **New roadmap (docs only).** memcp is described as a gateway that shows clients what each
+  memory backend can do, instead of holding every backend to one fixed set of tools.
+  `ROADMAP.md` now puts the admin REST API, a dashboard, and usage and cost metrics before
+  1.0, and says what 1.0 promises: settings, stored data, the export format, the admin API
+  and the adapter interface stay compatible, while the MCP tools follow the backend.
+  `docs/architecture.md` gives the reason for everything a backend must guarantee.
+
 ## [0.2.0] - 2026-10-17
 
 Upgrading a 0.1.x Compose deployment changes how clients authenticate and where they connect: follow "Upgrade from 0.1.x" in `docs/deployment.md`. Without Docker, write a keys file ("Manage keys" there), set `MEMCP_KEYS_FILE` to its path, and unset `MEMCP_AUTH_TOKENS`.

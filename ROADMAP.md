@@ -1,123 +1,158 @@
-# memcp Roadmap: v0.1 → v1.0
+# memcp Roadmap: a provider-neutral gateway for memory backends
 
-**Current state (2026-10-17):** v0.2.0. 12 MCP tools, 3 backends (mem0, sqlite, in-memory),
-keys with `reader` and `writer` grants on a space, an audit log, export/import with dedup,
-and a conformance suite every backend passes.
+memcp sits between AI clients and the systems that store their memories. It owns identity,
+access, isolation, auditing, usage reporting and migration. Each backend keeps its own way
+of extracting, searching and connecting memories, and memcp shows clients what that backend
+can do instead of hiding it behind one fixed set of tools.
 
----
+Two audiences decide what matters here: the sysadmin who runs memcp for a team, and the
+developer who builds an agent on it.
 
-## v0.2 — Spaces, keys and a proven seam (shipped)
+**Current state (2026-12-29):** v0.2.0 is released, with the `mem0`, `sqlite` and
+`in_memory` backends, keys limited to one space, an audit log, and export and import. The
+`cognee` backend is merged and not yet released. One deployment serves one backend.
+Everything below is planned.
 
-**Goal:** Every backend is held to one contract, and access is per key and per space.
+## Stage 1 — Show what each backend can do
 
-- [x] Conformance test suite for backend adapters (`tests/conformance`)
-- [x] Cross-backend migration tooling (export from one → import to another)
-- [x] Self-contained CI docker-compose for mem0 (no API secrets needed)
-- [x] Scope-aware import dedup
-- [x] `sqlite` backend — a second in-repository adapter, and the keyless durable path
-- [x] Backends declare the partitions they can't keep apart (`validate_partition`)
-- [x] Keys file: named keys, hashed tokens, one `reader` or `writer` grant each
-- [x] Audit log of every policy decision
+- A capability card for each backend: the operations it offers, how it searches, its limits
+  and its own tools. `memory_status` returns it.
+- Tools registered from what the backend declares, including tools only that backend has.
+  First candidates: a graph query on Cognee, and adding a whole conversation on mem0.
+- Finer declarations: a backend says whether `update` can change content, metadata or both,
+  and `memory_entities` gives way to each graph backend's own tools.
+- Conformance tests split in two: checks every backend must pass, and checks for what a
+  backend declares. [docs/architecture.md](docs/architecture.md#what-a-backend-guarantees)
+  lists both, with the reason for each.
 
----
+Done when: the mem0 and Cognee cards differ, a test shows that each card matches the
+registered tools, and one native tool on each backend works without backend-specific code
+in `memcp/policy/` or `memcp/tools/`. If that turns out to need such code for every
+operation, the gateway design has to change before more backends are added.
 
-## v0.3 — Cognee, a fourth backend
+## Stage 2 — Several backends behind one server
 
-Validate the contract against a fundamentally different backend. The conformance suite,
-the cross-backend round trip and the CI mem0 stack are Cognee's gates.
+- Each space is placed on one backend. Writes go there and nowhere else.
+- A failed backend gives an error. memcp never falls back to another backend silently.
+- `/health` reports each backend, and the audit log names the one a call used.
 
-**Goal:** All four adapters (mem0, sqlite, in-memory, Cognee) pass identical conformance
-tests.
+Done when: tests show that a write reaches only its space's backend, and that a failed
+backend causes no read or write on another one.
 
-- [ ] Start memcp and its backend with one command (#105)
-- [ ] Cognee backend adapter
-- [ ] Protocol refinements from friction (one breaking revision allowed)
-- [ ] Upstream shims for Cognee-specific limitations
-- [ ] memory_entities validation with a real graph backend
-- [ ] Batch operations (batch_add in Protocol, backends loop by default)
+## Stage 3 — Move a space between backends safely
 
-**Done when:** Cognee adapter passes conformance suite. Protocol changes documented.
+- A report of what would be lost, before anything is written.
+- Export, import, a check of the result, then the switch; and a way back.
+- A receipt for each step, with counts, hashes and losses but no memory content.
 
----
+Done when: a space moves from mem0 to Cognee and another from Cognee to mem0, against real
+services, and each receipt matches what the target holds.
 
-## v0.4 — Operations
+## Stage 4 — Operations and administration
 
-Production readiness for deployments with many spaces.
+What a sysadmin needs to run memcp for other people:
 
-- [ ] Registry of spaces, keys and grants managed through an API, in place of the keys file (#112)
-- [ ] Rate limiting documentation (Traefik config patterns)
-- [ ] Metrics endpoint or structured metrics logging
-- [ ] Load test with 10 concurrent spaces
-- [ ] Readiness vs liveness probe separation
-- [ ] Pagination cursor improvements (opaque tokens, not plain offsets)
+- **Registry** of spaces, keys, grants and placements, as an alternative to the keys file
+  ([#112](https://github.com/Jartan-LLC/memcp/issues/112)). It includes deleting a whole
+  space, and a `manager` relation that administers spaces without reading their memories.
+- **Admin REST API** for everything in the registry, plus usage, health and the audit log.
+- **Dashboard** on top of that API: spaces, keys, health, usage and cost, and recent audit
+  records. It can create and revoke keys. It shows no memory content.
+- **Usage and cost metrics** per backend, space and key: calls, errors, response time and
+  volume, and what the backend spent. Where a backend reports tokens or cost, memcp records
+  its figures. Where it doesn't, memcp estimates from prices the operator sets, and labels
+  the result an estimate. The call metrics need no registry, so they can ship earlier.
+- **Retention:** an age limit per space, after which memcp deletes memories.
+- **Safe retries:** an idempotency key on `add_memory`. Clients are told they may retry
+  after a `timeout`, and today that can store a memory twice.
+- **Deployment:** memcp and its backend started with one command
+  ([#105](https://github.com/Jartan-LLC/memcp/issues/105)), a check that a deployment works
+  end to end ([#106](https://github.com/Jartan-LLC/memcp/issues/106)), separate readiness
+  and liveness probes, and documented rate limiting at the reverse proxy.
+- **Paging** that doesn't skip or repeat a memory when the space changes between pages,
+  where the store allows it.
 
-**Done when:** Deployed with 5+ real spaces. No operational surprises.
+Done when: a CI test starts memcp with two backends, creates ten spaces and their keys
+through the admin API, and uses them all at once. No call reaches another space, a revoked
+key is refused on its next request, and the API, the metrics and the dashboard all report
+exactly the calls the test made and the cost its prices give. Retention, safe retries and
+the one-command start each have a CI test of their own.
 
----
+## Stage 5 — Backends maintained outside this repository
 
-## v0.5 — Developer Experience
+- memcp loads an installed adapter package by name
+  ([#107](https://github.com/Jartan-LLC/memcp/issues/107)).
+- A conformance package that an adapter runs in its own CI, a CI template, a guide to
+  writing an adapter, and a published API reference.
 
-Make it trivial for community contributors to build backend adapters.
+Done when: we publish one adapter from a separate repository that imports only the
+published package. It installs beside an unmodified memcp release, is selected by name, and
+passes the conformance package in its own CI.
 
-- [ ] Conformance test package (pip-installable, run against any MemoryBackend) (#107)
-- [ ] Backend adapter development guide
-- [ ] CI template for adapter projects
-- [ ] Published API reference (auto-generated or manual)
-- [ ] MkDocs-Material docs site (if 5+ pages warranted)
+## Stage 6 — 1.0
 
-**Done when:** External contributor can write and test an adapter using only published docs.
+1.0 is the release where stages 1 to 5 are done and the promises below take effect.
 
----
+Done when: CI upgrades a deployment from the last 0.x release to 1.0 with the documented
+steps, and its settings, keys, memories and exports still work. The conformance tests pass
+against real mem0 and Cognee services, with none of the checks required of every backend
+skipped.
 
-## v1.0 — Protocol Freeze
+## What 1.0 promises
 
-The public release. Protocol stabilization and semver guarantee.
+The MCP tools aren't frozen. They follow what the backend offers, and a client reads the
+current list when it connects. A client can rely on this instead:
 
-| Criterion | Requirement |
-|---|---|
-| Protocol stability | 3+ months stable across 3+ backends |
-| Conformance | All backends pass same suite, zero skips |
-| Documentation | Published Protocol spec + backward-compat policy |
-| Semver | Abstract method signatures frozen; changes require major version bump |
+- `memory_status` and the tool list describe the backend in use, and agree with each other.
+- A tool name shared by several backends means the same thing on all of them. A tool that
+  would mean something else gets a new name.
+- Isolation between spaces, access rules and error codes are the same on every backend.
+- The changelog names every change memcp makes to a shared tool.
 
-- [ ] Protocol frozen
-- [ ] Semantic versioning guarantee
-- [ ] Community backend adapter guide
-- [ ] Comprehensive documentation
-- [ ] Consider rebrand (memcp → ?)
+Other things are written once and break later, with no list to read at connection time. From
+1.0, an incompatible change to any of these needs a major release and upgrade steps:
 
-**Done when:** Fitness-based freeze — Protocol survived 3+ real adapters without contortion.
+- settings: environment variables, the keys file and the placement of spaces;
+- stored data: what memcp records with each memory, the registry, receipts and the SQLite
+  file;
+- the export format;
+- the admin API, metric names and audit log fields, which scripts and alerts depend on;
+- the adapter interface, which carries its own version number.
 
----
+## Where other features stand
 
-## Post-v1.0
-
-### v1.1 — Admin & Dashboard
-
-- Admin REST API (stats, audit, key management, bulk operations)
-- Server-rendered HTML dashboard (read-only)
-- TTL / expiration support
-- Self-service user signup (env-var gated)
-
-### v1.2 — Enterprise
-
-- Pluggable auth middleware (JWT/OIDC)
-- Relations beyond `reader` and `writer`, such as delete-only or admin
-- Interactive dashboard (key management, memory browser)
-- OpenTelemetry traces
-- SDK / client library scaffold
-
----
-
-## Deferred Decisions
-
-| Decision | When | Notes |
+| Feature | When | Why |
 |---|---|---|
-| Graph memory (enable_graph toggle) | v0.3 | Depends on Cognee adapter |
-| delete_entities (cascade delete) | v0.3 | Cleaner than overloading delete_all |
-| Several auth sources at once (JWT and keys) | v1.2 | Enterprise multi-auth |
-| `messages` param on add_memory | Unlikely | Multi-turn input is mem0-specific; breaks backend agnosticism |
-| In-memory backend vector search | v0.4+ | Lightweight semantic search (e.g. sentence-transformers) to replace keyword matching |
-| Idempotency key on add_memory | v0.4+ | Prevent duplicate storage from retry loops |
-| Nested boolean filter support | Never unless mem0 fixes upstream | Rejected by design (502s) |
-| Server-side deduplication | Backend concern | mem0 does it, others may not |
+| Graph queries ([#33](https://github.com/Jartan-LLC/memcp/issues/33)) | Stage 1 | Cognee builds a graph that clients can't query today. It becomes a native tool, so no `enable_graph` switch is needed |
+| Whole conversations (`messages`) on add | Stage 1 | mem0 extracts facts from conversations, and memcp passes it one message at a time. A native tool can offer this without asking it of other backends |
+| Idempotency key on `add_memory` | Stage 4 | A retried add can store a memory twice |
+| Retention per space | Stage 4 | A sysadmin with a retention rule can't enforce it today |
+| `manager` relation | Stage 4 | Whoever administers spaces shouldn't need to read them |
+| Batch add ([#26](https://github.com/Jartan-LLC/memcp/issues/26)) | After 1.0 | `import_memories` already takes 1,000 memories per call, so this is about speed. It moves up if stage 3 migrations prove too slow |
+| Expiry date on a single memory | After 1.0 | Retention per space covers the common case, and an optional argument can be added without breaking anyone |
+| Sign-in through an identity provider (JWT, OIDC), alone or beside keys | After 1.0 | Keys cover clients, and a reverse proxy can put single sign-on in front of the dashboard. First in line after 1.0 |
+| Several spaces per key, shared spaces, users and organizations ([#112](https://github.com/Jartan-LLC/memcp/issues/112)) | After 1.0 | They add to the registry without changing existing keys. Until then, a client that needs two spaces uses two keys |
+| Narrower relations, such as delete-only | After 1.0 | They matter once people who don't trust each other share a space. New relations don't change existing keys |
+| OpenTelemetry traces | After 1.0 | The stage 4 metrics already show which backend is slow or failing |
+| Memory browser in the dashboard | After 1.0 | It needs a rule for who may read memories; clients can already list and search their own |
+| Vector search in the built-in backends ([#186](https://github.com/Jartan-LLC/memcp/issues/186)) | After 1.0 | `mem0` and `cognee` already search by meaning, and this adds an embedding model to the simplest install |
+| `delete_entities` ([#29](https://github.com/Jartan-LLC/memcp/issues/29)) | After 1.0 | `delete_all_memories` already clears an agent or a run. Deleting everything about a person needs a backend that can list those memories, so it would be a native tool |
+| Nested boolean filters | Only as a native option | mem0 answers them with an error, so memcp can't offer them everywhere. A backend that supports them can declare them |
+| Deduplication on add | Left to the backend | Deciding that two memories say the same thing is part of how a backend extracts facts. Import already skips exact copies |
+| Client library | Not planned | Any MCP client can use memcp, and the admin API will publish a description to generate clients from |
+| Self-service signup | Not planned | It serves a public hosted service. An operator creates keys through the admin API |
+| Billing customers | Not planned | Usage and cost metrics tell an operator what a backend costs. Invoicing someone for it is a different product |
+
+## Open questions
+
+- **Which backends come after mem0 and Cognee.** Stage 1 will show how much work one takes.
+- **A memory engine of our own.** It would be one more backend behind the gateway, held to
+  the same checks as the others, and doesn't replace the gateway. Nothing is designed yet,
+  and no stage waits for it.
+- **The name memcp.** If it changes, it changes before 1.0, because 1.0 promises stable
+  package and setting names.
+
+## Earlier roadmap
+
+The [roadmap as of v0.2.0](https://github.com/Jartan-LLC/memcp/blob/v0.2.0/ROADMAP.md)
+aimed at one frozen interface shared by every backend. This one replaces it.

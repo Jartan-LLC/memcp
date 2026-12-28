@@ -62,8 +62,10 @@ Any other space with whitespace or control characters, more than 128 characters,
 
 ## MCP tools
 
-Names, argument schemas and behaviour annotations are frozen in
-[tool-surface.json](tool-surface.json); a test fails on any drift.
+Names, argument schemas and behaviour annotations are snapshotted in
+[tool-surface.json](tool-surface.json), and a test fails if they change without it. The
+snapshot covers every tool any backend can offer. It isn't a promise that they never change:
+[what 1.0 promises](../ROADMAP.md#what-10-promises) says what a client can rely on.
 
 Every memory a read tool returns carries `author`: the name of the key whose write last
 changed it, set by the server — a caller cannot set it. Without a keys file it is `local`.
@@ -128,7 +130,7 @@ reads back. `import_memories` with `on_conflict=overwrite` replaces the metadata
 the memory ends with the entry's keys, plus any reserved key already stored. An entry
 without `metadata` leaves the stored metadata as it is, and `metadata: {}` clears it.
 
-### Universal — registered on every backend
+### Shared tools — registered on every backend
 
 | Tool | Description |
 |---|---|
@@ -139,7 +141,7 @@ without `metadata` leaves the stored metadata as it is, and `metadata: {}` clear
 | `delete_all_memories` | Bulk-delete by scope (e.g. agent_id, run_id), not content. Requires at least one scope key, each with a concrete value (not empty, `*` or null). Confirm first |
 | `memory_status` | Returns server version, backend type, capabilities, valid scope keys, whether the backend extracts facts, whether retrieval is semantic or keyword, and the backend's list ceiling (`null` when it has none). No memory content |
 
-### Optional — registered only when the backend declares the operation behind them
+### Optional tools — registered only when the backend declares the operation behind them
 
 | Tool | Description |
 |---|---|
@@ -149,6 +151,9 @@ without `metadata` leaves the stored metadata as it is, and `metadata: {}` clear
 | `import_memories` | Batch-import from JSON. Dedup via exact content match, scope-aware; `dedup_incomplete: true` means dedup may have missed existing memories, so duplicates are possible. `on_conflict`: skip, overwrite, duplicate (requires `list_memories`; overwrite requires `update_memory`) |
 | `memory_history` | Change log for a memory: timestamps and previous/current content per create/update event |
 | `memory_entities` | Knowledge graph: entities and relationships. Registered only by a backend that has one — `mem0` and `cognee` do; `sqlite` and `in_memory` do not, so it is absent on a keyless install. `incomplete: true` means the counts may miss some memories. Not a search tool — use `search_memory` for topics |
+
+Planned: tools that only one backend offers, such as a graph query on Cognee. See
+[architecture.md](architecture.md#planned-native-tools).
 
 ### Errors
 
@@ -266,6 +271,9 @@ not, for any pair of backends:
 
 Retrieval follows the target: after a move to `sqlite` or `in_memory`, search is
 keyword matching; on `mem0` and `cognee`, it is semantic (see Known limitations).
+
+Planned: a migration that reports losses first, checks the result, can be undone, and leaves
+a receipt. See [architecture.md](architecture.md#planned-several-backends).
 
 ## See also
 
