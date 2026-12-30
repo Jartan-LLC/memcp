@@ -69,8 +69,8 @@ What a sysadmin needs to run memcp for other people:
   whole space, and a `manager` relation that administers spaces without reading their
   memories.
 - **Admin REST API** for everything in the registry, plus usage, health and the audit log.
-- **Dashboard** on top of that API: spaces, keys, health, usage and cost, and recent audit
-  records. It can create and revoke keys. It shows no memory content.
+- **Dashboard** on top of that API: spaces, keys, OAuth users, health, usage and cost, and
+  recent audit records. It can create and revoke keys. It shows no memory content.
 - **Usage and cost metrics** per backend, space and key: calls, errors, response time and
   volume, and what the backend spent. Where a backend reports tokens or cost, memcp records
   its figures. Where it doesn't, memcp estimates from prices the operator sets, and labels
@@ -96,10 +96,13 @@ CI test of their own.
 
 OAuth sign-in has one too, which runs the identity provider from the Compose example. A
 client without a key signs in and uses its space, while another client uses a key on the same
-server. The signed-in client can't reach another space. memcp refuses an expired token, a
-token for another server, a token from another issuer, a token without the required scope, and
-a user the operator hasn't given a space. Before the release that adds OAuth we also connect
-ChatGPT by hand. That needs a ChatGPT account, so it isn't part of the finish line.
+server. The signed-in client can't reach another space. memcp refuses a token that the
+provider didn't sign, even if it names a known user. It also refuses an expired token, a
+token for another server, a token from another issuer, a token without the required scope,
+and a user the operator hasn't given a space. Once the registry exists, the same test also
+runs with users added through the admin API, and a removed user is refused on the next
+request. Before the release that adds OAuth we also connect ChatGPT by hand. That needs a
+ChatGPT account, so it isn't part of the finish line.
 
 ## Stage 5 — Backends maintained outside this repository
 
