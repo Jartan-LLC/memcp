@@ -5,8 +5,10 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Jartan-LLC/memcp/badge)](https://scorecard.dev/viewer/?uri=github.com/Jartan-LLC/memcp)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](https://github.com/Jartan-LLC/memcp/blob/main/LICENSE)
 
-Backend-agnostic, multi-tenant MCP memory server. AI clients connect and get
-persistent long-term memory over streamable HTTP.
+A provider-neutral, multi-tenant gateway for memory backends. AI clients connect
+over MCP (streamable HTTP) and get persistent long-term memory from the backend you
+choose. memcp handles keys, access, isolation and auditing; the backend keeps its own
+way of storing and searching.
 
 ## Quickstart
 
@@ -74,12 +76,13 @@ In a new conversation, ask:
 Claude searches memory automatically and uses the stored context. On the quickstart's
 `sqlite` backend this works because `linter` and `linting` share a stem — matching is
 lexical, so a question phrased in words that do not appear in the memory will not
-find it. `mem0` is the backend that matches on meaning.
+find it. The `mem0` and `cognee` backends match on meaning.
 
 ## What it does
 
-- Durable, keyless local storage (`sqlite`), or mem0 on pgvector for semantic search and a knowledge graph
-- Add, search, list, update and delete memories over MCP — 12 tools, frozen surface
+- Durable, keyless local storage (`sqlite`), or `mem0` or `cognee` for semantic search (`cognee` isn't in v0.2.0; it comes with the next release)
+- Add, search, get, list, update and delete memories over MCP
+- Only the tools the backend supports are offered, and `memory_status` tells a client which backend it has and what that backend can do
 - Flat scope-based filtering (`agent_id`, `run_id`)
 - Bearer-token keys, each read-only or read-write on one space, stored as hashes
 - Stateless HTTP transport — safe behind reverse proxies
@@ -89,15 +92,23 @@ find it. `mem0` is the backend that matches on meaning.
 | Document | What it covers |
 |---|---|
 | [deployment.md](https://github.com/Jartan-LLC/memcp/blob/main/docs/deployment.md) | Running memcp with Docker Compose — backends, keys, reverse proxies, and running the server without Docker |
-| [reference.md](https://github.com/Jartan-LLC/memcp/blob/main/docs/reference.md) | Environment variables, the 12 MCP tools, and known limitations per backend |
+| [reference.md](https://github.com/Jartan-LLC/memcp/blob/main/docs/reference.md) | Environment variables, the MCP tools, and known limitations per backend |
 | [architecture.md](https://github.com/Jartan-LLC/memcp/blob/main/docs/architecture.md) | How memcp is divided into packages, how it keeps spaces apart, and what a backend must guarantee |
+| [ROADMAP.md](https://github.com/Jartan-LLC/memcp/blob/main/ROADMAP.md) | What comes next, and what 1.0 will promise |
 | [CONTRIBUTING.md](https://github.com/Jartan-LLC/memcp/blob/main/CONTRIBUTING.md) | Working on memcp itself — setup and the check loop |
 | [tests/mem0/README.md](https://github.com/Jartan-LLC/memcp/blob/main/tests/mem0/README.md) | Running the conformance suite against a real mem0 |
 | [CHANGELOG.md](https://github.com/Jartan-LLC/memcp/blob/main/CHANGELOG.md) | What changed, per release |
 
 ## Status
 
-v0.2.0 — API may change before v1.0. Suitable for development and early adoption.
+v0.2.0 — suitable for development and early adoption. Tools, settings and stored data may
+change before 1.0.
+
+Today one deployment serves one backend. Planned before 1.0: tools specific to a backend,
+several backends behind one server, moving a space between backends safely, an admin API
+and dashboard, usage and cost metrics, adapters installed as separate packages, and OAuth
+sign-in for clients that can't send a key, such as ChatGPT. See the
+[roadmap](https://github.com/Jartan-LLC/memcp/blob/main/ROADMAP.md).
 
 ## License
 

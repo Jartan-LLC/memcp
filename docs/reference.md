@@ -62,8 +62,10 @@ Any other space with whitespace or control characters, more than 128 characters,
 
 ## MCP tools
 
-Names, argument schemas and behaviour annotations are frozen in
-[tool-surface.json](tool-surface.json); a test fails on any drift.
+Names, argument schemas and behaviour annotations are snapshotted in
+[tool-surface.json](tool-surface.json), and a test fails if they change without it. The
+snapshot covers every tool any backend can offer. It isn't a promise that they never change:
+[what 1.0 promises](../ROADMAP.md#what-10-promises) says what a client can rely on.
 
 Every memory a read tool returns carries `author`: the name of the key whose write last
 changed it, set by the server — a caller cannot set it. Without a keys file it is `local`.
@@ -128,27 +130,30 @@ reads back. `import_memories` with `on_conflict=overwrite` replaces the metadata
 the memory ends with the entry's keys, plus any reserved key already stored. An entry
 without `metadata` leaves the stored metadata as it is, and `metadata: {}` clears it.
 
-### Universal — registered on every backend
+### Shared tools — registered on every backend
 
 | Tool | Description |
 |---|---|
 | `add_memory` | Store a fact/preference/decision. On `mem0`, extracts facts by default (may store nothing) and `infer=false` stores verbatim. On `sqlite`, `in_memory` and `cognee`, content is stored verbatim and `infer` has no effect; on `cognee`, a knowledge graph is built from it at the same time — the tool's own description says which, per deployment. Each result's `event` is `add`, `update` or `delete`. Bulk: use `import_memories` |
-| `search_memory` | Ranked search — semantic on `mem0` and `cognee`, keyword on `sqlite` and `in_memory`. `threshold` filters by minimum score (0-1). For browsing: `list_memories` |
+| `search_memory` | Ranked search — semantic on `mem0` and `cognee`, keyword on `sqlite` and `in_memory`. `threshold` (0-1) sets a minimum for the returned score on `cognee`. `mem0` compares it with its own similarity, which can differ from the score it returns, and `sqlite` and `in_memory` ignore it. For browsing: `list_memories` |
 | `get_memory` | Fetch one memory by ID. Returns full content, scope, and metadata |
 | `delete_memory` | Delete one memory by ID. Confirm with user first |
 | `delete_all_memories` | Bulk-delete by scope (e.g. agent_id, run_id), not content. Requires at least one scope key, each with a concrete value (not empty, `*` or null). Confirm first |
 | `memory_status` | Returns server version, backend type, capabilities, valid scope keys, whether the backend extracts facts, whether retrieval is semantic or keyword, and the backend's list ceiling (`null` when it has none). No memory content |
 
-### Optional — registered only when the backend declares the operation behind them
+### Optional tools — registered only when the backend declares the operation behind them
 
 | Tool | Description |
 |---|---|
 | `update_memory` | Change a memory's content, its metadata (a patch: see Metadata), or both. Scope immutable — to change scope, add new + delete old |
 | `list_memories` | Browse memories, optionally filtered by scope. Unranked, paginated; `incomplete: true` means memories may exist beyond the backend's list ceiling. For semantic queries: `search_memory` |
-| `export_memories` | Export memories as JSON (max 10k; `truncated: true` when it stops there or the backend's list may be incomplete). For backup/migration. Output compatible with `import_memories` (requires `list_memories`) |
+| `export_memories` | Export memories as JSON (max 10k; `truncated: true` when it stops there or the backend's list may be incomplete). For moving memories, not as a full backup: an import [loses](#moving-memories-between-backends) ids, dates, history and authors. Output compatible with `import_memories` (requires `list_memories`) |
 | `import_memories` | Batch-import from JSON. Dedup via exact content match, scope-aware; `dedup_incomplete: true` means dedup may have missed existing memories, so duplicates are possible. `on_conflict`: skip, overwrite, duplicate (requires `list_memories`; overwrite requires `update_memory`) |
 | `memory_history` | Change log for a memory: timestamps and previous/current content per create/update event |
-| `memory_entities` | Knowledge graph: entities and relationships. Registered only by a backend that has one — `mem0` and `cognee` do; `sqlite` and `in_memory` do not, so it is absent on a keyless install. `incomplete: true` means the counts may miss some memories. Not a search tool — use `search_memory` for topics |
+| `memory_entities` | Counts the space's memories by `agent_id` and `run_id`; `relationships` is always empty. Registered on `mem0` and `cognee`. `incomplete: true` means the counts may miss some memories. Planned to be retired: see [architecture.md](architecture.md#checks-for-what-a-backend-declares). Not a search tool — use `search_memory` for topics |
+
+Planned: tools that only one backend offers, such as a graph query on Cognee. See
+[architecture.md](architecture.md#planned-native-tools).
 
 ### Errors
 
@@ -191,9 +196,10 @@ With a keys file, a request without a bearer token, or with one no key lists, ge
 Every memory operation writes one record to the logger `memcp.audit`, whether it succeeds
 or is refused, at `INFO` whatever `MEMCP_LOG_LEVEL` says. A JSON log line carries the
 record as an `audit` object; a plain line carries the same fields as `field=value` text. A
-record holds no content, query or metadata. Three refusals write none, since no memory
+record holds no content, query or metadata. Four refusals write none, since no memory
 operation starts: a request refused with 401, a tool call whose arguments don't match its
-schema, and a `migrate()` call with a blank operator.
+schema, and a `migrate()` call with a blank operator or without logging that would write its
+record.
 
 | Field | Value |
 |---|---|
@@ -217,16 +223,15 @@ schema, and a `migrate()` call with a blank operator.
   is accepted and ignored, and `memory_status` reports `extracts_facts: false`. Cognee's
   own pipeline extracts entities and relationships into its knowledge graph when a
   memory is stored
-- `memory_entities` reports each memory's `agent_id` and `run_id` values as the entities,
-  and leaves relationships out. Cognee's graph nodes are extracted entities rather than
-  these scope values, and its graph summary spans every dataset the key can read, so the
-  adapter counts the space's own memories instead (as mem0 does)
+- `memory_entities` counts the space's own memories by `agent_id` and `run_id`, as on
+  `mem0`, and leaves relationships out. Cognee's graph nodes are entities it extracted, not
+  these scope values, and clients can't query that graph yet
 - Optional tools follow the adapter's declarations: `update_memory` and `memory_history`
   are not registered, since Cognee does not declare those operations
 
 **mem0 backend — upstream constraints:**
 
-- Nested boolean filters (AND/OR/NOT) return 502 — use flat scope keys
+- Boolean filters (AND/OR/NOT) are refused by memcp — use flat scope keys. mem0 v2.2.1 itself accepts one level of them, but finds nothing for deeper nesting
 - List endpoint does not paginate server-side — up to 1000 memories are loaded per request, and memcp pages them
 - List returns at most 1000 memories (mem0's own ceiling) and can't page past it, so a space at or above 1000 memories is reported as incomplete (see each tool's flag above)
 - List endpoint does not filter by metadata
@@ -239,7 +244,7 @@ schema, and a `migrate()` call with a blank operator.
 - Retrieval is keyword matching, not vector similarity. Tokens match when they are equal or share a four-character prefix, so `linter` finds `linting` but a question phrased in different words finds nothing
 - In Chinese, Japanese and Korean, which don't put spaces between words (Chinese, Japanese) or attach particles to them (Korean), a query matches by overlapping pairs of characters. A memory scores the share of the query's pairs it holds, so a near miss ranks below the right memory. Thai, Lao, Khmer and Myanmar are split into dictionary words, which match exactly or, from four characters, as the start of a longer word. Thai, Lao, Khmer and Myanmar words count at any length. In a query in any of these scripts, a short word or number counts when it's written against Chinese, Japanese or Korean text, written in capitals (not `I`), or holds a digit, such as the `AI` of `AIの使い方` or the `3` of `3月`; `is`, `My` or `I` doesn't
 - `add_memory` stores content verbatim. There is no fact extraction, so `infer` is accepted and ignored; `memory_status` reports `extracts_facts: false`
-- No knowledge graph, so `memory_entities` is not registered at all
+- No knowledge graph, and `memory_entities` is not registered
 
 **`in_memory`, additionally:** loses all data on restart.
 
@@ -266,6 +271,9 @@ not, for any pair of backends:
 
 Retrieval follows the target: after a move to `sqlite` or `in_memory`, search is
 keyword matching; on `mem0` and `cognee`, it is semantic (see Known limitations).
+
+Planned: a migration that reports losses first, checks the result, can be undone, and leaves
+a receipt. See [architecture.md](architecture.md#planned-several-backends).
 
 ## See also
 

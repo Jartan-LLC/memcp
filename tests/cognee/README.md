@@ -5,19 +5,17 @@ Cognee 1.6.6 instance with authentication enabled. memcp provisions no Cognee
 containers or services; the proof uses only throwaway datasets and data created
 during the run and deletes them afterward.
 
-The full selection also runs the mem0-to-cognee round-trip pair against the
-layer-supplied mem0 conformance endpoint (`tests/mem0/README.md` describes the
-disposable stack). memcp provisions and tears down no mem0 service either, and the
-proof must not tear down the supplied mem0 stack; the layer removes it after
-verification.
+The full selection also runs the round trips between mem0 and Cognee, against the
+disposable mem0 stack from `tests/mem0/README.md`. Start that stack before the run and
+remove it afterwards.
 
 ## Prerequisites
 
 - A running Cognee 1.6.6 service, reachable through `COGNEE_API_BASE`.
-- A run-scoped Cognee credential supplied only through `COGNEE_API_KEY`. Never
+- A Cognee API key made for this run, supplied only through `COGNEE_API_KEY`. Never
   write the key value into a tracked file, command output, log or proof record.
-- The layer-supplied mem0 conformance endpoint for the mem0 side, reachable at
-  `MEM0_API_BASE=http://172.17.0.15:8000`.
+- The disposable mem0 stack from `tests/mem0/README.md`, reachable at
+  `MEM0_API_BASE=http://127.0.0.1:8888`.
 - `MEM0_API_KEY` set in the shell from the fixed test key in
   `tests/mem0/docker-compose.yml` (the `ADMIN_API_KEY` value of the `mem0`
   service). Export it without printing it or writing its value into any tracked
@@ -28,7 +26,7 @@ Export all four variables in the shell that runs the proof, then confirm they ar
 non-empty without printing any value:
 
 ```bash
-export MEM0_API_BASE=http://172.17.0.15:8000
+export MEM0_API_BASE=http://127.0.0.1:8888
 # set MEM0_API_KEY from the fixed test key in tests/mem0/docker-compose.yml
 test -n "$COGNEE_API_BASE" && test -n "$COGNEE_API_KEY" && \
   test -n "$MEM0_API_BASE" && test -n "$MEM0_API_KEY" && echo "proof env ready"
@@ -43,16 +41,17 @@ curl -sS "$COGNEE_API_BASE/health"
 curl -sS -H "X-Api-Key: $COGNEE_API_KEY" "$COGNEE_API_BASE/api/v1/auth/me"
 ```
 
-Confirm the mem0 endpoint answers with the supplied key without printing the key:
+Confirm that mem0 accepts the key, without printing the key. Expect 200; 401 means the
+key is wrong:
 
 ```bash
 curl -sS -o /dev/null -w '%{http_code}\n' \
-  -H "X-API-Key: $MEM0_API_KEY" "$MEM0_API_BASE/openapi.json"
+  -H "X-API-Key: $MEM0_API_KEY" "$MEM0_API_BASE/memories?user_id=preflight"
 ```
 
 Record the proof start time in UTC and the aggregate count of datasets before the
-run. This count is the only pre-existing metadata read; the proof never lists,
-prints or reads pre-existing dataset names, memories or contents:
+run. To find its own datasets, the adapter fetches the list of all datasets the key can
+read, names included. It opens only its own, and the run prints no other names:
 
 ```bash
 export PROOF_STARTED_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -73,10 +72,9 @@ Record `total_datasets_before`.
 
 ## Run the live conformance proof
 
-Per the OQ-01 ruling (2026-12-23T23:22:33Z), run the full Cognee selection with
-all four variables exported explicitly. Do not use `-k 'cognee and not mem0'` and
-do not unset any mem0 variable: both `mem0-to-cognee` and `cognee-to-mem0` are
-part of the proof.
+Run the full Cognee selection with all four variables exported. Both `mem0-to-cognee`
+and `cognee-to-mem0` are part of the proof, so don't unset the mem0 variables or use
+`-k 'cognee and not mem0'`.
 
 ```bash
 pytest tests/conformance -q -k 'cognee' -rs
@@ -191,12 +189,10 @@ Confirm the gate from a shell with all four proof variables unset:
 env -u COGNEE_API_BASE -u COGNEE_API_KEY -u MEM0_API_BASE -u MEM0_API_KEY make check
 ```
 
-Expected: exit 0, with Cognee conformance cases skipped cleanly and no other
-backend affected.
+Expected: exit 0, with the Cognee and mem0 conformance cases skipped.
 
 ## Credentials
 
-`COGNEE_API_KEY` is a run-scoped credential supplied by the environment and is
-revoked after verification. `MEM0_API_KEY` is the disposable stack's fixed test
-key from `tests/mem0/docker-compose.yml` and belongs only in the proof shell. Never
-commit or record either key value in a tracked file.
+Revoke the key in `COGNEE_API_KEY` after the run. `MEM0_API_KEY` is the disposable
+stack's fixed test key from `tests/mem0/docker-compose.yml` and belongs only in the
+proof shell. Never commit or record either key value in a tracked file.
