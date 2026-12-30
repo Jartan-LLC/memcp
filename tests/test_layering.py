@@ -3,7 +3,7 @@
 Imports go down the package table (http, tools, policy, backends), stay inside one
 package, or reach the shared modules. Only the app and the tool-surface generator
 construct a backend. Only `memcp.policy` calls a backend method, and `tools/` and
-`http/` never touch `._backend`.
+`http/` never touch `._backend`. `tools/` reads the backend's name only to report it.
 """
 
 from __future__ import annotations
@@ -99,6 +99,33 @@ def test_tools_and_http_never_reach_into_the_policy_object():
         if isinstance(node, ast.Attribute) and node.attr == "_backend"
     ]
     assert reaching == []
+
+
+def _reads_of_the_backends_name(tree: ast.Module) -> list[str]:
+    """How each read of the configured backend's name is used: `reported` as the value of
+    "backend" in a dict, or `line N` for any other use."""
+    reported = {
+        id(value)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Dict)
+        for key, value in zip(node.keys, node.values, strict=True)
+        if isinstance(key, ast.Constant) and key.value == "backend"
+    }
+    return [
+        "reported" if id(node) in reported else f"line {node.lineno}"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Attribute) and node.attr in ("backend_name", "memcp_backend")
+    ]
+
+
+def test_tools_use_the_backends_name_only_to_report_it():
+    """Rule 7: tools follow what a backend declares, never which backend it is."""
+    reads = [
+        (_module_name(path), use)
+        for path in sorted((PACKAGE_ROOT / "tools").rglob("*.py"))
+        for use in _reads_of_the_backends_name(ast.parse(path.read_text()))
+    ]
+    assert reads == [("memcp.tools.insight", "reported")]
 
 
 def test_the_import_check_catches_an_upward_import():

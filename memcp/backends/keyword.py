@@ -45,8 +45,27 @@ from __future__ import annotations
 import re
 import unicodedata
 from itertools import pairwise
+from types import MappingProxyType
 
 from icu4py.breakers import WordBreaker
+
+# What the backends that rank by this can't do, and why: see MemoryBackend.unsupported_reasons.
+UNSUPPORTED_REASONS = MappingProxyType(
+    {
+        "entities": (
+            "This backend doesn't count memories by agent and run. list_memories returns "
+            "each memory with its scope."
+        ),
+        "fact_extraction": (
+            "No model runs behind this backend, so add_memory stores the content as given "
+            "and ignores infer."
+        ),
+        "semantic_search": (
+            "No model runs behind this backend, so search_memory matches words, not "
+            "meaning. Search with words the memory is likely to contain."
+        ),
+    }
+)
 
 MIN_QUERY_TOKEN = 3
 SHARED_PREFIX = 4

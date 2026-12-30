@@ -10,8 +10,8 @@ developer who builds an agent on it.
 
 **Current state (2026-12-29):** v0.2.0 is released, with the `mem0`, `sqlite` and
 `in_memory` backends, keys limited to one space, an audit log, and export and import. The
-`cognee` backend is merged and not yet released. One deployment serves one backend.
-Everything below is planned.
+`cognee` backend and the capability card, the first item of stage 1, are merged and not yet
+released. One deployment serves one backend. Everything else below is planned.
 
 ## Stage 1 — Show what each backend can do
 

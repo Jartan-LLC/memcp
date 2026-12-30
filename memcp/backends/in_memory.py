@@ -11,6 +11,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+from memcp import __version__
 from memcp.types import (
     AddResult,
     EntitiesResult,
@@ -27,6 +28,7 @@ from memcp.types import (
 )
 
 from .base import MemoryBackend, MetadataPatch, refuse_partition, refuse_reserved_metadata
+from .keyword import UNSUPPORTED_REASONS
 from .keyword import score as _score
 
 
@@ -48,6 +50,8 @@ class InMemoryBackend(MemoryBackend):
     """Trivial in-memory implementation of the MemoryBackend protocol."""
 
     retrieval = "keyword"
+    store_version = __version__  # the store is this process
+    unsupported_reasons = UNSUPPORTED_REASONS
 
     def __init__(self) -> None:
         # {memory_id: {user_id, content, scope, metadata, system, created_at, updated_at}}

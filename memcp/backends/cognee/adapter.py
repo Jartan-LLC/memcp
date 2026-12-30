@@ -16,6 +16,7 @@ import logging
 import math
 import time
 from datetime import UTC, datetime
+from types import MappingProxyType
 from typing import Any, cast
 
 from memcp.backends.base import MemoryBackend, refuse_partition, refuse_reserved_metadata
@@ -263,6 +264,20 @@ class CogneeBackend(MemoryBackend):
     # List stops at this many reachable memories and marks every page incomplete
     # once a space reaches it, since memory beyond the bound may exist.
     list_ceiling: int | None = _MAX_DATA_OFFSET
+    unsupported_reasons = MappingProxyType(
+        {
+            "update": (
+                "Cognee can replace a memory's text but not the metadata stored with it, "
+                "which update_memory has to change too. Add a new memory and delete the "
+                "old one."
+            ),
+            "history": "Cognee's API has no change log for a memory.",
+            "fact_extraction": (
+                "add_memory stores the content as given and ignores infer. Cognee extracts "
+                "entities and relationships into its own graph, not into memories."
+            ),
+        }
+    )
 
     def __init__(self, base_url: str, api_key: str, *, timeout: float = _DEFAULT_TIMEOUT):
         self._client = CogneeClient(base_url, api_key, timeout=timeout)
