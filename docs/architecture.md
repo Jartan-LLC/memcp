@@ -21,7 +21,7 @@ searching and connecting memories. Parts marked "planned" are not implemented;
 | Backend | memcp's class for one kind of store, implementing `backends/base.py`. |
 | Space | Where memories live, and the unit of isolation. Every memory belongs to exactly one space, for life. |
 | Partition | The string a backend stores to mark a memory's space. Opaque to the backend, and never shown to a client. A space's partition is its name in the keys file. |
-| Key | A configured identity: a name, one or more secrets (SHA-256 hashes of its bearer tokens), and one grant. Every request is made by one key. |
+| Key | A configured identity: a name, one or more secrets (SHA-256 hashes of its bearer tokens), and one grant. Every request is made by one key. Planned: an entry for an OAuth user, which names a user at an identity provider in place of secrets. |
 | Grant | A key's permission to use one space with one relation. |
 | Relation | `reader` (read memories) or `writer` (read, add, change and delete any memory in the space). |
 | Scope | `agent_id` and `run_id`: labels that organize memories inside a space. Not a security boundary. |
@@ -408,6 +408,46 @@ tools, and a test with two spaces for each native tool, are planned.
   to the target in between are not merged back. A cut-off read, an incomplete duplicate
   check or a failed memory stops the switch unless the operator overrides it, and the
   receipt records the override. Repeating a migration with the same id does nothing new.
+
+## Planned: OAuth sign-in
+
+Keys stay. OAuth sign-in will be a second way in, for MCP clients that can't send a key, such
+as ChatGPT. It will follow the
+[MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization),
+so that it isn't tied to one client. It will cover the MCP endpoint only; the admin API and
+the dashboard will take keys.
+
+- **Who does what:** the operator's identity provider will sign users in, register clients and
+  issue tokens. memcp will tell a client which provider to use, in a metadata document that
+  its 401 responses point to, and check the tokens. It will store no password and no OAuth
+  token, and never pass a token on to a backend.
+- **Checks on every request:** the token's signature against the provider's published keys, its
+  issuer, its audience (this memcp server), its expiry and the required scope. A missing scope
+  will get 403, and any other failure 401. memcp will accept only tokens it can check this
+  way, which means signed ones (JWTs).
+- **From a user to a space:** the operator will add an entry to the keys file with a name, the
+  user's issuer and subject (`iss` and `sub`) in place of `secrets`, and one grant. An email
+  address won't do, because it can change or pass to someone else. A valid token will resolve
+  to its entry as a key's token does, so policy doesn't change, and `author`, the audit log
+  and usage will show the entry's name. The grant alone will decide the space and the
+  relation; a scope never adds to it. Every client the user signs in with will reach the same
+  space.
+- **A user without an entry** will get 403, and no space will be created. Removing an entry
+  will shut the user out even while their token is still valid; with the keys file that takes
+  a restart, as for a key.
+- **Beside keys:** both arrive as bearer tokens. One that matches a key's secret is that key;
+  memcp will check any other as an OAuth token.
+- **Settings:** the provider's issuer address, memcp's own public address and the required
+  scope. Without them OAuth will be off, and startup will refuse a keys file with an entry for
+  an OAuth user.
+- **Without a provider,** keys will work as they do today. For OAuth, an operator will be able
+  to use a hosted provider or run an open-source one beside memcp. The deployment guide will
+  have a Compose example with one, and the CI test will use the same one. The provider has to
+  support PKCE with S256, issue tokens bound to one server, and offer a way to register
+  clients.
+
+None of this needs several backends or the registry. When the registry comes, it will hold
+the same entries.
 
 ## Planned: administration and usage
 

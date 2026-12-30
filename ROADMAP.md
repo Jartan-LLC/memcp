@@ -56,9 +56,18 @@ services, and each receipt matches what the target holds.
 
 What a sysadmin needs to run memcp for other people:
 
-- **Registry** of spaces, keys, grants and placements, as an alternative to the keys file
-  ([#112](https://github.com/Jartan-LLC/memcp/issues/112)). It includes deleting a whole
-  space, and a `manager` relation that administers spaces without reading their memories.
+- **OAuth sign-in for MCP clients**, beside keys. Many people use ChatGPT, and it can't send
+  a key: it signs in with OAuth. Claude, Claude Code and VS Code can do either. An identity
+  provider that the operator chooses will sign the user in and issue a token. memcp will
+  check that token on every request and look up the space the operator gave the user. An
+  operator without a provider will be able to use a hosted one, or run an open-source one from
+  a Compose example that we will publish. This needs nothing from stages 1 to 3 and no
+  registry, so it can ship before them.
+  [docs/architecture.md](docs/architecture.md#planned-oauth-sign-in) has the design.
+- **Registry** of spaces, keys, OAuth users, grants and placements, as an alternative to the
+  keys file ([#112](https://github.com/Jartan-LLC/memcp/issues/112)). It includes deleting a
+  whole space, and a `manager` relation that administers spaces without reading their
+  memories.
 - **Admin REST API** for everything in the registry, plus usage, health and the audit log.
 - **Dashboard** on top of that API: spaces, keys, health, usage and cost, and recent audit
   records. It can create and revoke keys. It shows no memory content.
@@ -85,6 +94,13 @@ metrics and the dashboard all report exactly the calls the test made and the cos
 give. Retention, safe retries, the one-command start and a restore from a backup each have a
 CI test of their own.
 
+OAuth sign-in has one too, which runs the identity provider from the Compose example. A
+client without a key signs in and uses its space, while another client uses a key on the same
+server. The signed-in client can't reach another space. memcp refuses an expired token, a
+token for another server, a token from another issuer, a token without the required scope, and
+a user the operator hasn't given a space. Before the release that adds OAuth we also connect
+ChatGPT by hand. That needs a ChatGPT account, so it isn't part of the finish line.
+
 ## Stage 5 — Backends maintained outside this repository
 
 - memcp loads an installed adapter package by name
@@ -101,9 +117,9 @@ passes the conformance package in its own CI.
 1.0 is the release where stages 1 to 5 are done and the promises below take effect.
 
 Done when: CI upgrades a deployment from the last 0.x release to 1.0 with the documented
-steps, and its settings, keys, memories and exports still work. The conformance tests pass
-against real mem0 and Cognee services. No check required of every backend is skipped, except
-a partition test whose partition the backend refuses.
+steps, and its settings, keys, OAuth users, memories and exports still work. The conformance
+tests pass against real mem0 and Cognee services. No check required of every backend is
+skipped, except a partition test whose partition the backend refuses.
 
 ## What 1.0 promises
 
@@ -123,9 +139,10 @@ Other things are written once and break later, with no tool list that shows the 
 1.0, an incompatible change to any of these needs a major release and upgrade steps:
 
 - the names of the package and the command;
-- settings: environment variables, the keys file and the placement of spaces;
-- stored data: what memcp records with each memory, the registry, receipts and the SQLite
-  file;
+- settings: environment variables, including those for OAuth, the keys file with its entries
+  for OAuth users, and the placement of spaces;
+- stored data: what memcp records with each memory, the registry with the space each OAuth
+  user has, receipts and the SQLite file;
 - the export format;
 - the admin API, metric names and audit log fields, which scripts and alerts depend on;
 - the adapter interface, which carries its own version number.
@@ -136,13 +153,14 @@ Other things are written once and break later, with no tool list that shows the 
 |---|---|---|
 | Graph queries ([#33](https://github.com/Jartan-LLC/memcp/issues/33)) | Stage 1 | Cognee builds a graph that clients can't query today. It becomes a native tool, so no `enable_graph` switch is needed |
 | Whole conversations (`messages`) on add | Stage 1 | mem0 extracts facts from conversations, and memcp passes it one message at a time. A native tool can offer this without asking it of other backends |
+| OAuth sign-in for MCP clients, beside keys | Stage 4 | Many people use ChatGPT, and it can't send a key. Until this exists, the way round is something in between that adds the key, such as OpenAI's tunnel client, and then everyone behind it shares that key |
 | Idempotency key on `add_memory` | Stage 4 | A retried add can store a memory twice |
 | Retention per space | Stage 4 | memcp has no age limit today, so a sysadmin with a retention rule has to find and delete old memories with a script |
 | `manager` relation | Stage 4 | Whoever administers spaces shouldn't need to read them |
 | Batch add ([#26](https://github.com/Jartan-LLC/memcp/issues/26)) | After 1.0 | `import_memories` already takes 1,000 memories per call, stored as given, so what is missing is speed and fact extraction in bulk. It moves up if stage 3 migrations prove too slow |
 | Expiry date on a single memory | After 1.0 | Retention per space covers the common case, and an optional argument can be added without breaking anyone |
-| Sign-in through an identity provider (JWT, OIDC), alone or beside keys | After 1.0 | Clients that can send a key, such as Claude Code, work today, and a reverse proxy can put single sign-on in front of the dashboard. ChatGPT takes OAuth or no sign-in, so it can't connect with a key until this exists. The way round it is something in between that adds the key, such as OpenAI's tunnel client, and then everyone behind it shares that key. First in line after 1.0 |
-| Several spaces per key, shared spaces, users and organizations ([#112](https://github.com/Jartan-LLC/memcp/issues/112)) | After 1.0 | They add to the registry without changing existing keys. Until then, a client that needs two spaces uses two keys |
+| OAuth sign-in to the dashboard | After 1.0 | The dashboard will take a `manager` key, and a reverse proxy can put single sign-on in front of it |
+| Several spaces per key, shared spaces, users and organizations ([#112](https://github.com/Jartan-LLC/memcp/issues/112)) | After 1.0 | They add to the registry without changing existing keys. Until then, a client that needs two spaces uses two keys, and an OAuth user has one space |
 | Narrower relations, such as delete-only | After 1.0 | They matter once people who don't trust each other share a space. New relations don't change existing keys |
 | OpenTelemetry traces | After 1.0 | The stage 4 metrics will already show which backend is slow or failing |
 | Memory browser in the dashboard | After 1.0 | It needs a rule for who may read memories; clients can already list and search their own |
@@ -150,8 +168,9 @@ Other things are written once and break later, with no tool list that shows the 
 | `delete_entities` ([#29](https://github.com/Jartan-LLC/memcp/issues/29)) | After 1.0 | `delete_all_memories` already clears an agent or a run. Deleting everything about a person needs a backend that can list those memories, so it would be a native tool |
 | Nested boolean filters | Only as a native option | Backends differ. mem0 v2.2.1 takes one level of `AND`, `OR` and `NOT` but finds nothing for deeper nesting, and memcp's other backends take none. memcp refuses them all today. A backend that supports them could declare them |
 | Deduplication on add | Left to the backend | Deciding that two memories say the same thing is part of how a backend extracts facts. Import already skips exact copies by default |
-| Client library | Not planned | Any MCP client that can send a key can use memcp, and the admin API will publish a description to generate clients from |
-| Self-service signup | Not on this roadmap | It would matter for a public service, which this roadmap doesn't cover. An operator will create keys through the admin API |
+| A sign-in service built into memcp | Not planned | Storing passwords and running sign-in pages safely is a job of its own, and existing identity providers do it. OpenAI's guide for ChatGPT strongly recommends using one |
+| Client library | Not planned | Any MCP client that can send a key can use memcp, and OAuth will let in those that can't. The admin API will publish a description to generate clients from |
+| Self-service signup | Not on this roadmap | It would matter for a public service, which this roadmap doesn't cover. An operator will create keys, and give OAuth users a space, through the admin API |
 | Billing customers | Not on this roadmap | Usage and cost metrics will tell an operator what a backend costs. Charging someone for it is a separate question that this roadmap doesn't answer |
 
 ## Open questions

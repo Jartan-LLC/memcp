@@ -106,7 +106,8 @@ change before 1.0.
 
 Today one deployment serves one backend. Planned before 1.0: tools specific to a backend,
 several backends behind one server, moving a space between backends safely, an admin API
-and dashboard, usage and cost metrics, and adapters installed as separate packages. See the
+and dashboard, usage and cost metrics, adapters installed as separate packages, and OAuth
+sign-in for clients that can't send a key, such as ChatGPT. See the
 [roadmap](https://github.com/Jartan-LLC/memcp/blob/main/ROADMAP.md).
 
 ## License

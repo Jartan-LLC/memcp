@@ -19,11 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **New roadmap (docs only).** memcp is described as a gateway that shows clients what each
   memory backend can do, instead of holding every backend to one fixed set of tools.
-  `ROADMAP.md` now puts the admin REST API, a dashboard, usage and cost metrics, and backup
-  and restore before 1.0, and says what 1.0 promises: settings, stored data, the export
-  format, the admin API and the adapter interface stay compatible, while the MCP tools
-  follow the backend. `docs/architecture.md` gives the reason for everything a backend must
-  guarantee.
+  `ROADMAP.md` now puts the admin REST API, a dashboard, usage and cost metrics, backup and
+  restore, and OAuth sign-in for clients that can't send a key, such as ChatGPT, before 1.0.
+  It says what 1.0 promises: settings, stored data, the export format, the admin API and the
+  adapter interface stay compatible, while the MCP tools follow the backend.
+  `docs/architecture.md` gives the reason for everything a backend must guarantee.
 - **Corrected docs.** `memory_entities` counts memories by agent and run and returns no
   knowledge graph. `threshold` on `search_memory` has no effect on `sqlite` and `in_memory`,
   and on `mem0` it isn't compared with the score returned.
