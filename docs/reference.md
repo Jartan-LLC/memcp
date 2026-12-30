@@ -166,7 +166,7 @@ registered tools come from the same declarations, and a test compares them.
 |---|---|
 | `card_version` | Version of this format, now `1`. It goes up when a field changes its meaning or is removed; new fields can appear without that |
 | `backend` | `mem0`, `sqlite`, `in_memory` or `cognee` |
-| `backend_version` | Release of the store: the SQLite library's for `sqlite`, memcp's own for `in_memory`. `unknown` on `mem0` and `cognee`, because memcp would have to ask the server |
+| `backend_version` | Release of the store: the SQLite library's for `sqlite`, memcp's own for `in_memory`. `unknown` on `cognee`, because memcp would have to ask the server, and on `mem0`, whose API gives 1.0.0 whatever the release |
 | `version` | memcp's own version |
 | `operations` | Each operation the backend offers, with the tools that use it |
 | `capabilities` | `get_memory` and one tool for each optional operation. Older and narrower than `operations`: it leaves out the tools every backend has, and `export_memories` and `import_memories` |
@@ -174,8 +174,8 @@ registered tools come from the same declarations, and a test compares them.
 | `extracts_facts` | Whether `add_memory` extracts facts. When `false`, it stores content as given and ignores `infer` |
 | `retrieval` | How `search_memory` ranks: `semantic` or `keyword` |
 | `list_ceiling` | The most memories the backend can list in one space, or `null` when it has no such limit |
-| `limits` | The sizes past which a call is refused: characters in a memory's content, a query, a scope value and a metadata key, bytes of metadata as JSON (see [Metadata](#metadata)), the `limit` argument, and memories per import. `export_memories` is where an export is cut off instead: 10,000 memories, or the list ceiling if that is lower. The two for export and import are there only when the backend has those tools |
-| `native_tools` | Tools that only this backend has. Always empty for now: see [architecture.md](architecture.md#planned-native-tools) |
+| `limits` | The sizes past which a call is refused: characters in a memory's content, a query, a scope value and a metadata key, bytes of metadata as JSON (see [Metadata](#metadata)), the `limit` argument, and memories per import. `export_memories` is where an export is cut off instead: 10,000 memories, or the list ceiling if that is lower. The two for export and import are there only when the backend has those tools. One limit isn't on the card: the MCP SDK (checked in 2.0.0 to 2.4.1) refuses a request over 4 MiB with HTTP 413, so split a large import |
+| `native_tools` | A list of tool names, for tools that only this backend has. Always empty for now: see [architecture.md](architecture.md#planned-native-tools) |
 | `unsupported` | What the backend can't do, each with a reason: an operation it doesn't offer, `fact_extraction`, `semantic_search`, or `import_overwrite` (`on_conflict=overwrite` on `import_memories`) |
 
 ### Errors

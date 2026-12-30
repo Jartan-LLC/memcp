@@ -106,8 +106,8 @@ class MemoryBackend(ABC):
     # nothing caps it.
     list_ceiling: int | None = None
 
-    # The release of the store behind this backend, or None when finding out would take a
-    # request to it: memory_status answers without calling the store.
+    # The release of the store behind this backend, or None when it can't be known without
+    # a request to the store, or at all: memory_status answers without calling the store.
     store_version: str | None = None
 
     # Why this backend lacks something, for memory_status: an undeclared operation, or

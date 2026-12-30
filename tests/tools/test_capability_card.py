@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from itertools import combinations
 from pathlib import Path
 from typing import Any
 
@@ -15,10 +16,12 @@ from mcp.server.mcpserver import MCPServer
 
 from memcp import __version__
 from memcp.backends.capabilities import ALL_CAPABILITIES, REQUIRED_OPERATIONS
+from memcp.backends.in_memory import InMemoryBackend
 from memcp.http.app import _create_backend, create_app
 from memcp.identity import reset_key, set_key
 from memcp.policy import Policy
 from memcp.tools import register_tools
+from memcp.types import MAX_QUERY_LENGTH
 from tests.keys import make_key
 from tests.tools.backend_cards import (
     BUNDLED,
@@ -47,11 +50,43 @@ def test_there_is_a_snapshot_for_each_bundled_backend_and_no_other():
     assert {p.stem for p in SNAPSHOT_DIR.glob("*.json")} == set(BUNDLED)
 
 
+def named_tools(card: dict[str, Any]) -> list[str]:
+    named = [tool for tools in card["operations"].values() for tool in tools]
+    return sorted([*named, *card["native_tools"], "memory_status"])
+
+
 @pytest.mark.parametrize("name", BUNDLED)
 async def test_the_card_names_exactly_the_registered_tools(name: str):
     card, registered = await observe(name)
-    named = [tool for tools in card["operations"].values() for tool in tools]
-    assert sorted([*named, *card["native_tools"], "memory_status"]) == registered
+    assert named_tools(card) == registered
+
+
+@pytest.mark.parametrize(
+    "declared",
+    [
+        pytest.param(set(some), id="+".join(some) or "none")
+        for size in range(len(ALL_CAPABILITIES) + 1)
+        for some in combinations(ALL_CAPABILITIES, size)
+    ],
+)
+async def test_card_and_tools_agree_for_every_set_of_capabilities(declared: set[str]):
+    """The bundled backends declare only a few of these sets, and all of them have `list`."""
+
+    class Declares(InMemoryBackend):
+        def capabilities(self) -> set[str]:
+            return declared
+
+    server = MCPServer("memcp")
+    register_tools(server, Policy(Declares()), backend_config("in_memory"))
+    card = await read_card(server)
+    assert set(card["operations"]) == {*REQUIRED_OPERATIONS, *declared}
+    assert named_tools(card) == sorted(t.name for t in await server.list_tools())
+
+
+async def test_a_query_as_long_as_the_card_allows_is_accepted():
+    card, _ = await observe("in_memory")
+    assert card["limits"]["query_characters"] == MAX_QUERY_LENGTH
+    assert await Policy(InMemoryBackend()).search("x" * MAX_QUERY_LENGTH) == []
 
 
 @pytest.mark.parametrize("name", BUNDLED)
@@ -105,7 +140,7 @@ FIELDS_BEFORE_THE_CARD: dict[str, dict[str, Any]] = {
 }
 
 
-@pytest.mark.parametrize("name", BUNDLED)
+@pytest.mark.parametrize("name", FIELDS_BEFORE_THE_CARD)
 async def test_the_fields_from_before_the_card_are_unchanged(name: str):
     card, _ = await observe(name)
     expected = {
@@ -135,6 +170,9 @@ async def test_the_backend_version_is_the_stores_or_unknown(name: str, version: 
 @pytest.mark.parametrize("name", BUNDLED)
 async def test_the_card_names_nothing_about_the_deployment(name: str, tmp_path: Path):
     """No request reaches the store, so nothing it answers can be in the card either."""
+    # Without a route respx raises before it records a call, and an adapter's health() hides
+    # that error, so the count below would stay 0.
+    respx.route().respond(200, json={"version": "secret-store-answer"})
     config = backend_config(name, sqlite_path=str(tmp_path / "secret-path.sqlite3"))
     backend = _create_backend(config)
     space, content = "secret-space", "secret memory content"
@@ -149,7 +187,7 @@ async def test_the_card_names_nothing_about_the_deployment(name: str, tmp_path: 
         reset_key(token)
         await backend.close()
     assert "secret" not in text
-    assert STORE_ADDRESS not in text
+    assert STORE_ADDRESS.removeprefix("http://") not in text
     assert STORE_KEY not in text
     assert str(tmp_path) not in text
     assert len(respx.calls) == 0
@@ -176,6 +214,7 @@ async def test_calling_a_tool_the_backend_does_not_offer_is_refused(
         ) as client,
     ):
         with respx.mock(assert_all_called=False) as store:
+            store.route().respond(200, json={})  # respx counts only a request with a route
             response = await client.post(
                 "/mcp",
                 json={
