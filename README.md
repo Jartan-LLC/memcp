@@ -76,11 +76,11 @@ In a new conversation, ask:
 Claude searches memory automatically and uses the stored context. On the quickstart's
 `sqlite` backend this works because `linter` and `linting` share a stem — matching is
 lexical, so a question phrased in words that do not appear in the memory will not
-find it. `mem0` is the backend that matches on meaning.
+find it. The `mem0` and `cognee` backends match on meaning.
 
 ## What it does
 
-- Durable, keyless local storage (`sqlite`), or `mem0` or `cognee` for semantic search and a knowledge graph
+- Durable, keyless local storage (`sqlite`), or `mem0` or `cognee` for semantic search (`cognee` isn't in v0.2.0; it comes with the next release)
 - Add, search, get, list, update and delete memories over MCP
 - Only the tools the backend supports are offered, and `memory_status` tells a client which backend it has and what that backend can do
 - Flat scope-based filtering (`agent_id`, `run_id`)

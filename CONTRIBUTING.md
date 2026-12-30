@@ -57,7 +57,8 @@ as a release deployment.
 runs a round trip between every pair of backends that checks content, scope and retrieval
 survive. `pytest tests/conformance`
 runs it against `in_memory` and `sqlite`, as `make test` does. To include mem0, start a
-local one first ([tests/mem0/README.md](tests/mem0/README.md)).
+local one first ([tests/mem0/README.md](tests/mem0/README.md)). Cognee needs a server of
+your own, and CI doesn't run it ([tests/cognee/README.md](tests/cognee/README.md)).
 
 A new backend needs an entry in each of:
 
@@ -70,7 +71,7 @@ A new backend needs an entry in each of:
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`).
 - User-facing changes go in `CHANGELOG.md` under `## [Unreleased]`.
-- `docs/tool-surface.json` freezes the MCP tool names, argument schemas and annotations.
-  To change them, state in the PR what breaks for a connected client, then run
-  `python -m memcp.tools.surface --write`.
+- `docs/tool-surface.json` records the MCP tool names, argument schemas and annotations, so
+  that a change to them is deliberate. To change them, state in the PR what breaks for a
+  connected client, then run `python -m memcp.tools.surface --write`.
 - Report security issues privately via [SECURITY.md](.github/SECURITY.md), not a public issue.

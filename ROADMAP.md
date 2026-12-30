@@ -17,18 +17,22 @@ Everything below is planned.
 
 - A capability card for each backend: the operations it offers, how it searches, its limits
   and its own tools. `memory_status` returns it.
-- Tools registered from what the backend declares, including tools only that backend has.
-  First candidates: a graph query on Cognee, and adding a whole conversation on mem0.
+- Tools that only one backend has, registered from what it declares, as the optional shared
+  tools are today. First candidates: a graph query on Cognee, and adding a whole
+  conversation on mem0.
 - Finer declarations: a backend says whether `update` can change content, metadata or both,
-  and `memory_entities` gives way to each graph backend's own tools.
-- Conformance tests split in two: checks every backend must pass, and checks for what a
-  backend declares. [docs/architecture.md](docs/architecture.md#what-a-backend-guarantees)
-  lists both, with the reason for each.
+  and `memory_entities` gives way to a graph backend's own tools and to counts that memcp
+  makes itself.
+- Conformance tests for the cards, for native tools, and for the
+  [gaps in today's tests](docs/architecture.md#what-the-tests-check-today).
+  [docs/architecture.md](docs/architecture.md#what-a-backend-guarantees) lists what memcp
+  demands of a backend, with the reason for each demand.
 
 Done when: the mem0 and Cognee cards differ, a test shows that each card matches the
 registered tools, and one native tool on each backend works without backend-specific code
-in `memcp/policy/` or `memcp/tools/`. If that turns out to need such code for every
-operation, the gateway design has to change before more backends are added.
+in `memcp/policy/` or `memcp/tools/` and returns nothing from another space in a test with
+two spaces. If that turns out to need such code for every operation, the gateway design has
+to change before more backends are added.
 
 ## Stage 2 — Several backends behind one server
 
@@ -63,6 +67,8 @@ What a sysadmin needs to run memcp for other people:
   its figures. Where it doesn't, memcp estimates from prices the operator sets, and labels
   the result an estimate. The call metrics need no registry, so they can ship earlier.
 - **Retention:** an age limit per space, after which memcp deletes memories.
+- **Backup and restore** of what memcp itself stores: the registry, placements, receipts,
+  usage counts and the SQLite file, with documented steps.
 - **Safe retries:** an idempotency key on `add_memory`. Clients are told they may retry
   after a `timeout`, and today that can store a memory twice.
 - **Deployment:** memcp and its backend started with one command
@@ -74,9 +80,10 @@ What a sysadmin needs to run memcp for other people:
 
 Done when: a CI test starts memcp with two backends, creates ten spaces and their keys
 through the admin API, and uses them all at once. No call reaches another space, a revoked
-key is refused on its next request, and the API, the metrics and the dashboard all report
-exactly the calls the test made and the cost its prices give. Retention, safe retries and
-the one-command start each have a CI test of their own.
+key is refused on its next request, a `manager` key can't read a memory, and the API, the
+metrics and the dashboard all report exactly the calls the test made and the cost its prices
+give. Retention, safe retries, the one-command start and a restore from a backup each have a
+CI test of their own.
 
 ## Stage 5 — Backends maintained outside this repository
 
@@ -95,23 +102,27 @@ passes the conformance package in its own CI.
 
 Done when: CI upgrades a deployment from the last 0.x release to 1.0 with the documented
 steps, and its settings, keys, memories and exports still work. The conformance tests pass
-against real mem0 and Cognee services, with none of the checks required of every backend
-skipped.
+against real mem0 and Cognee services. No check required of every backend is skipped, except
+a partition test whose partition the backend refuses.
 
 ## What 1.0 promises
 
-The MCP tools aren't frozen. They follow what the backend offers, and a client reads the
-current list when it connects. A client can rely on this instead:
+The MCP tools aren't frozen. They follow what the backend offers. Some clients, such as
+Claude Code, read the current list when they connect. Others can keep an older copy: ChatGPT
+does when a workspace uses a shared tool list, until an admin publishes the update. A client
+can rely on this instead:
 
 - `memory_status` and the tool list describe the backend in use, and agree with each other.
-- A tool name shared by several backends means the same thing on all of them. A tool that
-  would mean something else gets a new name.
+- A tool name shared by several backends does the same job on all of them, and
+  `memory_status` says where they differ: whether `add_memory` extracts facts, and how
+  `search_memory` ranks. A tool that would do a different job gets a new name.
 - Isolation between spaces, access rules and error codes are the same on every backend.
 - The changelog names every change memcp makes to a shared tool.
 
-Other things are written once and break later, with no list to read at connection time. From
+Other things are written once and break later, with no tool list that shows the change. From
 1.0, an incompatible change to any of these needs a major release and upgrade steps:
 
+- the names of the package and the command;
 - settings: environment variables, the keys file and the placement of spaces;
 - stored data: what memcp records with each memory, the registry, receipts and the SQLite
   file;
@@ -126,22 +137,22 @@ Other things are written once and break later, with no list to read at connectio
 | Graph queries ([#33](https://github.com/Jartan-LLC/memcp/issues/33)) | Stage 1 | Cognee builds a graph that clients can't query today. It becomes a native tool, so no `enable_graph` switch is needed |
 | Whole conversations (`messages`) on add | Stage 1 | mem0 extracts facts from conversations, and memcp passes it one message at a time. A native tool can offer this without asking it of other backends |
 | Idempotency key on `add_memory` | Stage 4 | A retried add can store a memory twice |
-| Retention per space | Stage 4 | A sysadmin with a retention rule can't enforce it today |
+| Retention per space | Stage 4 | memcp has no age limit today, so a sysadmin with a retention rule has to find and delete old memories with a script |
 | `manager` relation | Stage 4 | Whoever administers spaces shouldn't need to read them |
-| Batch add ([#26](https://github.com/Jartan-LLC/memcp/issues/26)) | After 1.0 | `import_memories` already takes 1,000 memories per call, so this is about speed. It moves up if stage 3 migrations prove too slow |
+| Batch add ([#26](https://github.com/Jartan-LLC/memcp/issues/26)) | After 1.0 | `import_memories` already takes 1,000 memories per call, stored as given, so what is missing is speed and fact extraction in bulk. It moves up if stage 3 migrations prove too slow |
 | Expiry date on a single memory | After 1.0 | Retention per space covers the common case, and an optional argument can be added without breaking anyone |
-| Sign-in through an identity provider (JWT, OIDC), alone or beside keys | After 1.0 | Keys cover clients, and a reverse proxy can put single sign-on in front of the dashboard. First in line after 1.0 |
+| Sign-in through an identity provider (JWT, OIDC), alone or beside keys | After 1.0 | Clients that can send a key, such as Claude Code, work today, and a reverse proxy can put single sign-on in front of the dashboard. ChatGPT takes OAuth or no sign-in, so it can't connect with a key until this exists. The way round it is something in between that adds the key, such as OpenAI's tunnel client, and then everyone behind it shares that key. First in line after 1.0 |
 | Several spaces per key, shared spaces, users and organizations ([#112](https://github.com/Jartan-LLC/memcp/issues/112)) | After 1.0 | They add to the registry without changing existing keys. Until then, a client that needs two spaces uses two keys |
 | Narrower relations, such as delete-only | After 1.0 | They matter once people who don't trust each other share a space. New relations don't change existing keys |
-| OpenTelemetry traces | After 1.0 | The stage 4 metrics already show which backend is slow or failing |
+| OpenTelemetry traces | After 1.0 | The stage 4 metrics will already show which backend is slow or failing |
 | Memory browser in the dashboard | After 1.0 | It needs a rule for who may read memories; clients can already list and search their own |
 | Vector search in the built-in backends ([#186](https://github.com/Jartan-LLC/memcp/issues/186)) | After 1.0 | `mem0` and `cognee` already search by meaning, and this adds an embedding model to the simplest install |
 | `delete_entities` ([#29](https://github.com/Jartan-LLC/memcp/issues/29)) | After 1.0 | `delete_all_memories` already clears an agent or a run. Deleting everything about a person needs a backend that can list those memories, so it would be a native tool |
-| Nested boolean filters | Only as a native option | mem0 answers them with an error, so memcp can't offer them everywhere. A backend that supports them can declare them |
-| Deduplication on add | Left to the backend | Deciding that two memories say the same thing is part of how a backend extracts facts. Import already skips exact copies |
-| Client library | Not planned | Any MCP client can use memcp, and the admin API will publish a description to generate clients from |
-| Self-service signup | Not planned | It serves a public hosted service. An operator creates keys through the admin API |
-| Billing customers | Not planned | Usage and cost metrics tell an operator what a backend costs. Invoicing someone for it is a different product |
+| Nested boolean filters | Only as a native option | Backends differ. mem0 v2.2.1 takes one level of `AND`, `OR` and `NOT` but finds nothing for deeper nesting, and memcp's other backends take none. memcp refuses them all today. A backend that supports them could declare them |
+| Deduplication on add | Left to the backend | Deciding that two memories say the same thing is part of how a backend extracts facts. Import already skips exact copies by default |
+| Client library | Not planned | Any MCP client that can send a key can use memcp, and the admin API will publish a description to generate clients from |
+| Self-service signup | Not on this roadmap | It would matter for a public service, which this roadmap doesn't cover. An operator will create keys through the admin API |
+| Billing customers | Not on this roadmap | Usage and cost metrics will tell an operator what a backend costs. Charging someone for it is a separate question that this roadmap doesn't answer |
 
 ## Open questions
 
