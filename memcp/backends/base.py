@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any, Literal, get_args
 
 from memcp.types import (
@@ -104,6 +105,15 @@ class MemoryBackend(ABC):
     # The most memories list_memories can reach across all its pages, or None when
     # nothing caps it.
     list_ceiling: int | None = None
+
+    # The release of the store behind this backend, or None when finding out would take a
+    # request to it: memory_status answers without calling the store.
+    store_version: str | None = None
+
+    # Why this backend lacks something, for memory_status: an undeclared operation, or
+    # a name in capabilities.OTHER_GAPS. Optional; memcp has a general reason for each.
+    # Shown to every client, so nothing about the deployment belongs here.
+    unsupported_reasons: Mapping[str, str] = MappingProxyType({})
 
     # --- required (universal tools) ---
 

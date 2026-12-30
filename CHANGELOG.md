@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   start without either setting, and does not provision the service. Search is by meaning.
   `add_memory` stores content verbatim (`infer` is ignored, `extracts_facts: false`),
   and `memory_entities` reports the memories' `agent_id` and `run_id` values.
+- **A capability card from `memory_status`.** It now says what the backend in use can and
+  can't do. New fields: `card_version`, `backend_version`, `operations` (each with its
+  tools), `limits`, `native_tools` (empty for now) and `unsupported` (each with a reason).
+  Every earlier field keeps its name and meaning; `version` is still memcp's own version.
+  "Capability card" in `docs/reference.md` explains the fields, and `docs/backend-cards/`
+  has the card and tool list of each backend.
 
 ### Changed
 

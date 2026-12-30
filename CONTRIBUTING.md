@@ -65,6 +65,10 @@ A new backend needs an entry in each of:
 - `BACKENDS` and `_open` in `tests/conformance/conftest.py`
 - `BACKEND_PARAMS` and `_config` in `tests/test_tenant_isolation.py`
 - `EXPECTED_TOOLS` and the `builders` in `_registered_tools` in `tests/tools/test_surface.py`
+- `backend_config` in `tests/tools/backend_cards.py`, if it needs settings, and
+  `FIELDS_BEFORE_THE_CARD` in `tests/tools/test_capability_card.py`
+
+Then write its snapshot with `python -m tests.tools.backend_cards --write`.
 
 ## Conventions
 
@@ -74,4 +78,6 @@ A new backend needs an entry in each of:
 - `docs/tool-surface.json` records the MCP tool names, argument schemas and annotations, so
   that a change to them is deliberate. To change them, state in the PR what breaks for a
   connected client, then run `python -m memcp.tools.surface --write`.
+- `docs/backend-cards/` records each backend's capability card and tool list. After an
+  intended change, run `python -m tests.tools.backend_cards --write`.
 - Report security issues privately via [SECURITY.md](.github/SECURITY.md), not a public issue.

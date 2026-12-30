@@ -42,6 +42,7 @@ from memcp.types import (
 )
 
 from .base import MemoryBackend, MetadataPatch, refuse_partition, refuse_reserved_metadata
+from .keyword import UNSUPPORTED_REASONS
 from .keyword import score as _score
 
 SCHEMA = """
@@ -74,6 +75,8 @@ class SqliteBackend(MemoryBackend):
     """Durable, keyless memory storage in a single SQLite file."""
 
     retrieval = "keyword"
+    store_version = sqlite3.sqlite_version
+    unsupported_reasons = UNSUPPORTED_REASONS
 
     def __init__(self, path: str | Path = "memcp.sqlite3") -> None:
         self._path = Path(path)

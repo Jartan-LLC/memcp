@@ -139,7 +139,7 @@ without `metadata` leaves the stored metadata as it is, and `metadata: {}` clear
 | `get_memory` | Fetch one memory by ID. Returns full content, scope, and metadata |
 | `delete_memory` | Delete one memory by ID. Confirm with user first |
 | `delete_all_memories` | Bulk-delete by scope (e.g. agent_id, run_id), not content. Requires at least one scope key, each with a concrete value (not empty, `*` or null). Confirm first |
-| `memory_status` | Returns server version, backend type, capabilities, valid scope keys, whether the backend extracts facts, whether retrieval is semantic or keyword, and the backend's list ceiling (`null` when it has none). No memory content |
+| `memory_status` | Returns the [capability card](#capability-card) of the backend in use: what it can and can't do, and its limits. No memory content |
 
 ### Optional tools — registered only when the backend declares the operation behind them
 
@@ -154,6 +154,29 @@ without `metadata` leaves the stored metadata as it is, and `metadata: {}` clear
 
 Planned: tools that only one backend offers, such as a graph query on Cognee. See
 [architecture.md](architecture.md#planned-native-tools).
+
+### Capability card
+
+`memory_status` returns these fields. They describe the backend, not the caller: every key
+gets the same card, so a `reader` sees tools that only a `writer` may use. The card and the
+registered tools come from the same declarations, and a test compares them.
+[backend-cards/](backend-cards/) has the card and the tool list of each bundled backend.
+
+| Field | Value |
+|---|---|
+| `card_version` | Version of this format, now `1`. It goes up when a field changes its meaning or is removed; new fields can appear without that |
+| `backend` | `mem0`, `sqlite`, `in_memory` or `cognee` |
+| `backend_version` | Release of the store: the SQLite library's for `sqlite`, memcp's own for `in_memory`. `unknown` on `mem0` and `cognee`, because memcp would have to ask the server |
+| `version` | memcp's own version |
+| `operations` | Each operation the backend offers, with the tools that use it |
+| `capabilities` | `get_memory` and one tool for each optional operation. Older and narrower than `operations`: it leaves out the tools every backend has, and `export_memories` and `import_memories` |
+| `scope_keys` | The [scope](#scope) keys the backend supports |
+| `extracts_facts` | Whether `add_memory` extracts facts. When `false`, it stores content as given and ignores `infer` |
+| `retrieval` | How `search_memory` ranks: `semantic` or `keyword` |
+| `list_ceiling` | The most memories the backend can list in one space, or `null` when it has no such limit |
+| `limits` | The sizes past which a call is refused: characters in a memory's content, a query, a scope value and a metadata key, bytes of metadata as JSON (see [Metadata](#metadata)), the `limit` argument, and memories per import. `export_memories` is where an export is cut off instead: 10,000 memories, or the list ceiling if that is lower. The two for export and import are there only when the backend has those tools |
+| `native_tools` | Tools that only this backend has. Always empty for now: see [architecture.md](architecture.md#planned-native-tools) |
+| `unsupported` | What the backend can't do, each with a reason: an operation it doesn't offer, `fact_extraction`, `semantic_search`, or `import_overwrite` (`on_conflict=overwrite` on `import_memories`) |
 
 ### Errors
 

@@ -15,7 +15,8 @@ from typing import Any
 
 from memcp.backends import MemoryBackend
 from memcp.backends.base import RETRIEVAL_KINDS, Retrieval
-from memcp.backends.capabilities import ALL_CAPABILITIES
+from memcp.backends.capabilities import ALL_CAPABILITIES, REQUIRED_OPERATIONS
+from memcp.policy import card
 from memcp.policy.access import require
 from memcp.policy.audit import audited
 from memcp.policy.metadata import (
@@ -137,9 +138,31 @@ class Policy:
     def list_ceiling(self) -> int | None:
         return self._backend.list_ceiling
 
+    @property
+    def store_version(self) -> str | None:
+        """The release of the store, or None when the backend doesn't know it."""
+        return self._backend.store_version
+
     def capabilities(self) -> set[str]:
         """The optional operations the backend declares."""
         return set(self._capabilities)
+
+    def operations(self) -> list[str]:
+        """Every operation the backend offers: the required ones, then those it declares."""
+        return [*REQUIRED_OPERATIONS, *sorted(self._capabilities)]
+
+    def limits(self) -> dict[str, int]:
+        """The sizes a client's calls are held to on this backend."""
+        return card.limits(self._capabilities, self._backend.list_ceiling)
+
+    def unsupported(self) -> dict[str, str]:
+        """What the backend can't do, and why."""
+        return card.unsupported(
+            self._capabilities,
+            extracts_facts=self._backend.extracts_facts,
+            retrieval=self._backend.retrieval,
+            reasons=self._backend.unsupported_reasons,
+        )
 
     def scope_keys(self) -> list[str]:
         """The scope keys the backend supports, in its order."""

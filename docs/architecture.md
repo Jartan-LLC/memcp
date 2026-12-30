@@ -28,9 +28,9 @@ searching and connecting memories. Parts marked "planned" are not implemented;
 | System fields | `system["space"]` (the partition), `system["author"]` (name of the key that last wrote the memory) and `system["created_by"]` (name of the key that created it). Set only by policy. |
 | Policy decision | A decision about what memcp accepts from a client or returns to it: the space a call reaches, what a key's grant allows, scope, authorship, metadata and limits. |
 | Policy object | The instance of `policy.Policy` that `http/app.py` builds around the backend; `tools/` calls only it. |
-| Capabilities | What a backend declares about itself: its optional operations (`update`, `list`, `history`, `entities`), its retrieval kind, whether it extracts facts, and its list ceiling (the most memories its `list` can reach), if it has one. |
+| Capabilities | What a backend declares about itself: its optional operations (`update`, `list`, `history`, `entities`), its retrieval kind, whether it extracts facts, and its list ceiling (the most memories its `list` can reach), if it has one. It may add its store's version, and its reasons for what it can't do. |
 | Placement | Planned: the one backend that holds a space. Today one deployment runs one backend, set by `MEMCP_BACKEND`. |
-| Capability card | Planned: what `memory_status` returns about a backend: its name and version, the operations and native tools it offers, retrieval kind, whether it extracts facts, scope keys, limits, and what it can't do. Today `memory_status` returns part of this. |
+| Capability card | What `memory_status` returns about a backend: its name and version, the operations and native tools it offers, retrieval kind, whether it extracts facts, scope keys, limits, and what it can't do. [reference.md](reference.md#capability-card) lists the fields. |
 | Native tool | Planned: an MCP tool that only one backend offers, declared by that backend. |
 | Receipt | Planned: memcp's permanent record of one step of a migration: counts, hashes and losses, never memory content or secrets. |
 
@@ -57,7 +57,8 @@ memcp/
   tools/      __init__.py (register_tools), memories.py, bulk.py, transfer.py, insight.py, surface.py,
               _shared.py (annotations, error responses)
   policy/     __init__.py (one method per operation), access.py, scope.py, metadata.py,
-              space.py (the space check), transfer.py, audit.py
+              space.py (the space check), transfer.py, audit.py,
+              card.py (limits, and what a backend can't do)
   backends/   base.py (the contract), capabilities.py, keyword.py, in_memory.py, sqlite.py,
               mem0/ (client.py, adapter.py), cognee/ (client.py, adapter.py)
 ```
@@ -302,9 +303,13 @@ don't fit them. Planned: a graph backend offers its own query tools instead, and
 offers the counts by agent and run itself wherever a backend has `list`. Until then a row
 must never contain the partition, and `incomplete` marks a count that may miss memories.
 
-**The capability card asks nothing more of a backend.** memcp will build the card and
-register the tools from the same declarations, and a test will compare them. For what memcp
-can't derive, such as the retrieval kind, it relies on the backend's own tests.
+**The capability card asks nothing more of a backend.** memcp builds the card and
+registers the tools from the same declarations, and a test compares them for each bundled
+backend. For what memcp can't derive, such as the retrieval kind, it relies on the backend's
+own tests. A backend may declare two more things for the card. Without its store's version,
+the card says `unknown`; memcp makes no request to find out, so `memory_status` works while
+the store is down and carries nothing the store sent. Without a reason for something it
+can't do, the card gives a general one.
 
 ### Left to each backend
 
@@ -355,8 +360,9 @@ own tests.
 
 A test is skipped when the backend doesn't declare an operation the test needs, when
 `validate_partition` refuses one of the test's partitions, or when no server is configured
-for mem0 or Cognee. No other test may be. Tests comparing the card with the registered
-tools, and a test with two spaces for each native tool, are planned.
+for mem0 or Cognee. No other test may be. `tests/tools/test_capability_card.py` compares
+each bundled backend's card with the registered tools. A test with two spaces for each
+native tool is planned.
 
 ## Policy beyond spaces
 
@@ -391,9 +397,9 @@ tools, and a test with two spaces for each native tool, are planned.
 - **Capabilities:** a tool exists only when the backend declares the operation behind it;
   export and import need `list`, and import with `on_conflict=overwrite` also needs
   `update`.
-  `memory_status` reports `get_memory` and one tool for each declared operation (not
-  `export_memories` or `import_memories`), the backend's retrieval kind, whether it extracts
-  facts and its declared list ceiling.
+  `memory_status` returns the capability card, which names every tool with the operation
+  behind it. The limits on it are policy's own, except that an export also stops at the
+  backend's list ceiling.
 
 ## Planned: several backends
 
@@ -490,7 +496,8 @@ nothing else: a bug in the schema or in the quality of an answer affects only th
 that call the tool, and is for the backend's own tests to catch.
 
 `docs/tool-surface.json` records the shared tools, so a change to one is deliberate and
-reaches the changelog. It doesn't freeze them. Native tools get a snapshot per backend.
+reaches the changelog. It doesn't freeze them. `docs/backend-cards/` records each bundled
+backend's card and tool list in the same way, and will include its native tools.
 [What 1.0 promises](../ROADMAP.md#what-10-promises) says what clients and operators can rely
 on.
 

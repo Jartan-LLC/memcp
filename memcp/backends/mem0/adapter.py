@@ -169,6 +169,7 @@ class Mem0Backend(MemoryBackend):
     extracts_facts = True
     retrieval = "semantic"
     list_ceiling: int = LIST_CEILING
+    # No store_version: mem0's API gives 1.0.0 as its version, whatever the release.
 
     def __init__(self, base_url: str, api_key: str, *, timeout: float = 30.0):
         self._client = Mem0Client(base_url, api_key, timeout=timeout)
