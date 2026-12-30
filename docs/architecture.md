@@ -344,7 +344,14 @@ These checks are missing from the shared suite and planned for it:
 - a second key's add that updates an existing memory leaving its `created_by` unchanged. A
   test exists, but no bundled backend updates a memory in it;
 - a store error's response absent from the `MemoryAPIError` message, which only unit tests
-  cover.
+  cover;
+- the `event` of each added item. It matters for isolation: policy skips the space check
+  on an item reported as `delete`;
+- scope values that differ only by case being kept apart.
+
+The suite checks that a backend declares its retrieval kind, but not that this
+declaration, or the one about extracting facts, is true. That is left to the backend's
+own tests.
 
 A test is skipped when the backend doesn't declare an operation the test needs, when
 `validate_partition` refuses one of the test's partitions, or when no server is configured

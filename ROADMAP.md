@@ -1,9 +1,9 @@
 # memcp Roadmap: a provider-neutral gateway for memory backends
 
 memcp sits between AI clients and the systems that store their memories. It owns identity,
-access, isolation, auditing, usage reporting and migration. Each backend keeps its own way
-of extracting, searching and connecting memories, and memcp shows clients what that backend
-can do instead of hiding it behind one fixed set of tools.
+access, isolation, auditing and migration, and will report usage. Each backend keeps its own
+way of extracting, searching and connecting memories, and memcp shows clients what that
+backend can do instead of hiding it behind one fixed set of tools.
 
 Two audiences decide what matters here: the sysadmin who runs memcp for a team, and the
 developer who builds an agent on it.
@@ -107,10 +107,10 @@ a partition test whose partition the backend refuses.
 
 ## What 1.0 promises
 
-The MCP tools aren't frozen. They follow what the backend offers. Some clients, such as
-Claude Code, read the current list when they connect. Others can keep an older copy: ChatGPT
-does when a workspace uses a shared tool list, until an admin publishes the update. A client
-can rely on this instead:
+The MCP tools aren't frozen. They follow what the backend offers. Some clients read
+the current list when they connect, as Claude Code normally does. Others can keep an older
+copy: ChatGPT does when a workspace uses a shared tool list, until an admin publishes the
+update. A client can rely on this instead:
 
 - `memory_status` and the tool list describe the backend in use, and agree with each other.
 - A tool name shared by several backends does the same job on all of them, and
@@ -158,8 +158,8 @@ Other things are written once and break later, with no tool list that shows the 
 
 - **Which backends come after mem0 and Cognee.** Stage 1 will show how much work one takes.
 - **A memory engine of our own.** It would be one more backend behind the gateway, held to
-  the same checks as the others, and doesn't replace the gateway. Nothing is designed yet,
-  and no stage waits for it.
+  the same checks as the others, and doesn't replace the gateway. Nothing is decided
+  about it yet, and no stage waits for it.
 - **The name memcp.** If it changes, it changes before 1.0, because 1.0 promises stable
   package and setting names.
 
